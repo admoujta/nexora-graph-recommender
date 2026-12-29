@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test'
 import { adminLogin, hasAdmin } from './auth'
 
-const fakePassword = 'SmartCommerce browser test password!'
+const fakePassword = crypto.randomUUID()
 
 test('a shopper registers, checks out, gets graph recommendations, and writes a review', async ({ page }) => {
   const run = Date.now()
   const email = `shopper-${run}@example.test`
   const review = `An excellent simulated purchase, reference ${run}.`
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Good design belongs in everyday life.' })).toBeVisible()
-  await expect(page.getByRole('img', { name: /Forest-green headphones/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Shop smarter. Discover more.' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Navy headphones/ })).toBeVisible()
   await page.getByRole('combobox', { name: 'Search the store' }).fill('P0001')
   await page.getByRole('combobox', { name: 'Search the store' }).press('Enter')
   await page.getByRole('link', { name: 'Lenovo ThinkPad T14 Gen 5', exact: true }).click()
@@ -19,7 +19,7 @@ test('a shopper registers, checks out, gets graph recommendations, and writes a 
   await expect(page.getByRole('heading', { name: 'Your cart' })).toBeVisible()
   await page.getByRole('link', { name: 'Continue to checkout' }).click()
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
-  await page.getByRole('button', { name: /New to SmartCommerce/ }).click()
+  await page.getByRole('button', { name: /New to NEXORA/ }).click()
   await page.getByLabel('Name', { exact: true }).fill('Browser Test Shopper')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill(fakePassword)
@@ -70,10 +70,11 @@ test('an administrator edits catalog visibility and publishes a recommendation s
   await page.getByRole('searchbox', { name: 'Search storefront products' }).fill(name)
   await page.getByRole('link', { name, exact: true }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('checkbox', { name: 'Visible on the storefront' }).uncheck()
   await page.getByRole('button', { name: 'Save product' }).click()
   await page.getByRole('searchbox', { name: 'Search storefront products' }).fill(name)
-  await expect(page.getByText('Archived', { exact: true })).toBeVisible()
+  await expect(page.locator('tbody').getByText('Archived', { exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Recommendation Engine', exact: true }).click()
   const setting = page.getByRole('combobox', { name: 'Storefront algorithm' })
@@ -117,7 +118,7 @@ test('an administrator fulfills an order through its interactive graph view', as
 test('the storefront supports mobile navigation without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Good design belongs in everyday life.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Shop smarter. Discover more.' })).toBeVisible()
   expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByRole('navigation', { name: 'Store navigation' }).getByRole('link', { name: 'Shop', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Shop the catalog' })).toBeVisible()

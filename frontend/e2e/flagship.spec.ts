@@ -64,7 +64,7 @@ test('appearance and language carry from administration to the storefront', asyn
   await page.locator('.sidebar-bottom').getByRole('link').first().click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
   await expect(page.locator('html')).toHaveClass('dark')
-  await expect(page.getByRole('heading', { name: 'Le design fait partie du quotidien.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Achetez malin. Découvrez plus.' })).toBeVisible()
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/admin/algorithms')
   await expect(page.getByText('Précision@10', { exact: true })).toBeVisible()

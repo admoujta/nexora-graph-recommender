@@ -41,6 +41,7 @@ test('administrator French navigation, date filters and commercial brand managem
   await page.getByRole('combobox', { name: 'Language' }).selectOption('fr')
   await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible()
   await page.locator('aside').getByRole('link', { name: 'Analyse commerciale' }).click()
+  await expect(page.getByRole('heading', { name: 'Analyse commerciale', exact: true })).toBeVisible()
   await page.getByLabel('Date de début').fill('2026-09-01')
   await page.getByLabel('Date de fin').fill('2026-09-30')
   await expect(page.getByText('127', { exact: true }).first()).toBeVisible()

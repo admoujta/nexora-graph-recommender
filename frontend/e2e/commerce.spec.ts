@@ -86,6 +86,7 @@ test('browses customer history, orders, reviews, and experiment results', async 
 
   await page.getByRole('link', { name: 'Reviews', exact: true }).click()
   await page.getByRole('link', { name: 'Academic reviews', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Academic reviews' })).toBeVisible()
   await page.getByRole('combobox', { name: 'Rating', exact: true }).selectOption('5')
   await expect(page.locator('tbody tr').first()).toContainText('5.0 / 5')
   await page.locator('tbody tr').first().getByRole('link').first().click()

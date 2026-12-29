@@ -19,7 +19,7 @@ export default defineConfig({
   },
   server: {
     proxy: Object.fromEntries(
-      ['/api', '/docs', '/redoc', '/openapi.json'].map((prefix) => [prefix, 'http://127.0.0.1:8000']),
+      ['/api', '/docs', '/redoc', '/openapi.json'].map((prefix) => [prefix, process.env.SMARTCOMMERCE_PROXY ?? 'http://127.0.0.1:8000']),
     ),
   },
 })
