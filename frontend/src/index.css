@@ -44,7 +44,6 @@ h1, h2, h3, .brand strong, .metric-value { font-family: var(--font-heading); }
 .sidebar { width: var(--sidebar-width); position: fixed; inset: 0 auto 0 0; z-index: 20; display: flex; flex-direction: column; background: var(--card); border-right: 1px solid var(--border); overflow: auto; }
 .workspace { margin-left: var(--sidebar-width); min-width: 0; }
 .brand { height: 82px; flex: 0 0 82px; display: flex; align-items: center; gap: 11px; padding: 0 19px; }
-.brand-mark { width: 36px; height: 36px; display: grid; place-items: center; flex: none; color: #fff; background: #165b46; border-radius: 9px; }
 .brand strong { display: block; font-size: 16px; font-weight: 820; letter-spacing: -0.045em; line-height: 1.25; }
 .brand small { display: block; margin-top: 3px; font-size: 10px; color: var(--muted-foreground); }
 .navigation { display: grid; gap: 24px; padding: 5px 13px 16px; }

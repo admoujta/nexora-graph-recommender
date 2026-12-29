@@ -1,7 +1,8 @@
+import { departmentName } from '@/lib/i18n'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, Check, Maximize, Search, ShoppingBag, SlidersHorizontal, Sparkles, X,
+  Heart, ArrowDownRight, ArrowRight, ArrowUpRight, Check, Maximize, Search, ShoppingBag, SlidersHorizontal, Sparkles, X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +14,8 @@ import { currency, date, number, propertyValue, titleCase } from '@/lib/format'
 import type { Category, Page } from '@/lib/types'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '@/lib/api'
+import { useFavorites } from './favorites'
+import { algorithms } from '@/lib/algorithms'
 import { useCart } from './cart-state'
 import { useSession } from './use-session'
 import type { CollectionSet, DisplayBrand, RecommendationReason, ShopProduct, ShopProductDetails, ShopRecommendations, ShopReview } from './types'
@@ -54,9 +57,41 @@ function WhyRecommended({ reason }: { reason: RecommendationReason }) {
   </details>
 }
 
+function FavoriteButton({ item }: { item: Pick<ShopProduct, 'product_id' | 'name'> }) {
+  const { ids, toggle } = useFavorites()
+  const saved = ids.includes(item.product_id)
+  const label = t(saved ? 'Remove {{name}} from favorites' : 'Save {{name}} to favorites', { name: item.name })
+  return <button type="button" className="favorite-button" aria-pressed={saved} aria-label={label} title={label}
+    onClick={() => toggle(item.product_id)}><Heart size={18} fill={saved ? 'currentColor' : 'none'} /></button>
+}
+
+export function Favorites() {
+  const { ids } = useFavorites()
+  const [current, setPage] = useState(1)
+  const page = Math.min(current, Math.max(1, Math.ceil(ids.length / 12)))
+  const selected = ids.slice((page - 1) * 12, page * 12)
+  const products = useApi<Page<ShopProduct>>(queryPath('/shop/products', { ids: selected }), { enabled: selected.length > 0 })
+  return <>
+    <StoreBreadcrumbs current={t('Favorites')} />
+    <header className="store-page-head"><h1>{t('Favorites')}</h1><p>{t('Saved on this device.')}</p></header>
+    {ids.length ? <DataState query={products}>{(data) => {
+      const available = new Map(data.items.map((item) => [item.product_id, item]))
+      return <>
+        {data.items.length > 0 && <ProductCards items={selected.flatMap((id) => available.get(id) ?? [])} />}
+        {selected.filter((id) => !available.has(id)).map((id) => <div key={id} className="notice">
+          {id} · {t('Product unavailable')}<FavoriteButton item={{ product_id: id, name: id }} />
+        </div>)}
+        <Pagination page={{ items: selected, total: ids.length, page, page_size: 12 }} onPage={setPage} />
+      </>
+    }}</DataState> : <Empty title={t('No favorites yet')} description={t('Use the heart on a product to save it here.')} />}
+    <div className="store-empty-actions"><Link className="primary-link" to="/products">{t('Shop the catalog')}<ArrowRight size={16} /></Link></div>
+  </>
+}
+
 function ProductCards({ items, reasons }: { items: ShopProduct[]; reasons?: Record<string, RecommendationReason> }) {
   if (!items.length) return <Empty title={t('No products found')} description={t('Try another category or change the filters.')} />
   return <div className="store-product-grid">{items.map((item) => <article className="store-product-card" key={item.product_id}>
+    <FavoriteButton item={item} />
     <Link to={`/products/${item.product_id}`} tabIndex={-1} aria-hidden="true" className="card-image">
       <ProductImage image={item.image} alt={localized(item.image_alt, item.name)} />
     </Link>
@@ -105,31 +140,23 @@ export function Home() {
   ]
   return <>
     <section className="flagship-hero">
-      <img src="/store/flagship-hero.webp" srcSet="/store/flagship-hero-small.webp 768w, /store/flagship-hero.webp 1680w"
-        sizes="(max-width: 525px) 100vw, (max-width: 1360px) 90vw, 1150px" alt={t('Forest-green headphones and a speaker on a limestone stand')} width={1680} height={1120} fetchPriority="high" />
+      <img src="/store/nexora.webp" alt={t('Navy headphones, a smartwatch and a teal speaker')} width={2172} height={724} fetchPriority="high" />
       <div className="flagship-hero-copy">
-        <span className="flagship-kicker">{t('The SmartCommerce edit')}</span>
-        <h1>{t('Good design belongs in everyday life.')}</h1>
-        <p>{t('Discover technology, home and everyday essentials, with recommendations shaped by what you buy.')}</p>
+        <span className="flagship-kicker">{t('The NEXORA selection')}</span>
+        <h1>{t('Shop smarter.')} <span>{t('Discover more.')}</span></h1>
+        <p>{t('Explore tech, home and lifestyle essentials with picks based on your purchases.')}</p>
         <div className="flagship-hero-actions">
           <Link to="/products" className="primary-link">{t('Shop the catalog')} <ArrowRight size={17} /></Link>
           <Link to="/for-you" className="text-link">{t('Find your picks')} <ArrowUpRight size={16} /></Link>
         </div>
       </div>
     </section>
-    <section className="store-section">
-      <div className="store-section-heading"><div><h2>{t('Explore the collections')}</h2></div><Link className="text-link" to="/products">{t('Shop')} <ArrowUpRight size={15} /></Link></div>
-      <div className="editorial-grid">{edits.map((edit) => <Link key={edit.category} to={queryPath('/products', { category_id: edit.category })}>
-        <ProductImage image={edit.image} alt="" eager />
-        <div><h3>{t(edit.title)}</h3><span className="editorial-arrow"><ArrowUpRight size={19} /></span></div>
-      </Link>)}</div>
-    </section>
     <section className="store-section category-section">
       <div className="store-section-heading"><div><h2>{t('Shop by category')}</h2></div><Link className="text-link" to="/products">{t('All categories')} <ArrowUpRight size={15} /></Link></div>
       <DataState query={categories} label={t('Loading categories')}>{(data) => <div className="store-category-grid">
         {featuredCategories.flatMap((id) => data.filter((category) => category.category_id === id)).map((category) =>
           <Link key={category.category_id} to={queryPath('/products', { category_id: category.category_id })}>
-            <ProductMark category={category.category_id} /><strong>{t(category.name)}</strong><ArrowDownRight size={15} />
+            <ProductMark category={category.category_id} /><strong>{departmentName(category)}</strong><ArrowDownRight size={15} />
           </Link>)}
       </div>}</DataState>
     </section>
@@ -138,6 +165,13 @@ export function Home() {
       <CollectionSection title={t('Best sellers')} description={t('Ranked by units sold in completed orders')} items={data.best_sellers} />
       <CollectionSection title={t('New arrivals')} description={t('Latest listings added to the demo catalog')} items={data.new_arrivals} />
     </>}</DataState>
+    <section className="store-section">
+      <div className="store-section-heading"><div><h2>{t('Explore the collections')}</h2></div><Link className="text-link" to="/products">{t('Shop')} <ArrowUpRight size={15} /></Link></div>
+      <div className="editorial-grid">{edits.map((edit) => <Link key={edit.category} to={queryPath('/products', { category_id: edit.category })}>
+        <ProductImage image={edit.image} alt="" eager />
+        <div><h3>{t(edit.title)}</h3><span className="editorial-arrow"><ArrowUpRight size={19} /></span></div>
+      </Link>)}</div>
+    </section>
     {session.data?.role === 'customer' ? <DataState query={personalized} label={t('Finding products')}>{(result) =>
       <CollectionSection title={t(result.strategy === 'personalized' ? 'Picked for you' : 'Popular in the store')} items={result.items.slice(0, 4)} reasons={result.reasons}
         action={<Link className="text-link" to="/for-you">{t('See all recommendations')} <ArrowUpRight size={15} /></Link>} />
@@ -165,7 +199,7 @@ export function StoreBrands() {
       <Field label={t('Search brands')}><Input type="search" value={filter} maxLength={100} onChange={(event) => setFilter(event.target.value)} /></Field>
       <Field label={t('Category')}><select value={category} onChange={(event) => setCategory(event.target.value)}>
         <option value="">{t('All categories')}</option>
-        {categories.data?.map((item) => <option key={item.category_id} value={item.category_id}>{t(item.name)}</option>)}
+        {categories.data?.map((item) => <option key={item.category_id} value={item.category_id}>{departmentName(item)}</option>)}
       </select></Field>
       <Field label={t('Sort by')}><select value={sort} onChange={(event) => setSort(event.target.value)}>
         <option value="name">{t('Name A–Z')}</option><option value="count">{t('Most products')}</option>
@@ -227,26 +261,27 @@ export function StoreCatalog() {
     else next.delete(key)
     setParams(next, { replace: key !== 'page' })
   }
-  const categoryName = categories.data?.find((item) => item.category_id === category)?.name
+  const selectedCategory = categories.data?.find((item) => item.category_id === category)
+  const categoryName = selectedCategory && departmentName(selectedCategory)
   const brandName = brands.data?.find((item) => item.slug === brand)?.name
   const outOfStock = stock === 'out_of_stock'
   const chips = [
     { key: 'q', label: search },
-    { key: 'category_id', label: categoryName ? t(categoryName) : category },
+    { key: 'category_id', label: categoryName ? categoryName : category },
     { key: 'brand', label: brandName ?? brand },
     { key: 'min_price', label: minPrice && t('From {{v1}}', { v1: currency(Number(minPrice)) }) },
     { key: 'max_price', label: maxPrice && t('Up to {{v1}}', { v1: currency(Number(maxPrice)) }) },
     { key: 'stock', label: stock && t(outOfStock ? 'Out of stock' : 'In stock only') },
     { key: 'min_rating', label: rating && t('{{v1}} stars and up', { v1: rating }) },
   ].filter(({ label }) => !!label)
-  const name = search ? t('Results for “{{v1}}”', { v1: search }) : categoryName ? t(categoryName) : t('Shop the catalog')
+  const name = search ? t('Results for “{{v1}}”', { v1: search }) : categoryName ? categoryName : t('Shop the catalog')
   function clearFilters() {
     setParams(params.has('sort') ? { sort: selectedSort } : {}, { replace: true })
   }
   const filters = <div className="filter-fields">
     <Field label={t("Search products")}><div className="input-icon"><Search size={16} /><Input value={search} type="search" maxLength={100} placeholder={t("Name or product ID")} onChange={(event) => change('q', event.target.value)} /></div></Field>
     <Field label={t("Category")}><select value={category} onChange={(event) => change('category_id', event.target.value)}>
-      <option value="">{t("All categories")}</option>{categories.data?.map((value) => <option key={value.category_id} value={value.category_id}>{t(value.name)}</option>)}
+      <option value="">{t("All categories")}</option>{categories.data?.map((value) => <option key={value.category_id} value={value.category_id}>{departmentName(value)}</option>)}
     </select></Field>
     <Field label={t("Brand")}><select value={brand} onChange={(event) => change('brand', event.target.value)}>
       <option value="">{t("All brands")}</option>{brands.data?.map((value) => <option key={value.slug} value={value.slug}>{value.name}</option>)}
@@ -307,7 +342,7 @@ function ReviewEditor({ productId }: { productId: string }) {
     mutationFn: () => apiRequest<ShopReview>(`/shop/products/${productId}/review`, {
       method: 'PUT', body: JSON.stringify({ rating, comment: review }),
     }),
-    onSuccess: () => { setReview(''); void cache.invalidateQueries({ queryKey: [`/shop/products/${productId}`] }) },
+    onSuccess: () => { setReview(''); void cache.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith('/shop/') }) },
   })
   return <details className="store-review-editor"><summary>{t("Write or update your review")}</summary>
     <form onSubmit={(event) => { event.preventDefault(); save.mutate() }}>
@@ -349,7 +384,7 @@ function ProductContent({ data }: { data: ShopProductDetails }) {
   return <>
     <StoreBreadcrumbs links={[
       { label: t('Shop'), to: '/products' },
-      ...(data.category ? [{ label: t(data.category.name), to: queryPath('/products', { category_id: data.category_id }) }] : []),
+      ...(data.category ? [{ label: departmentName(data.category), to: queryPath('/products', { category_id: data.category_id }) }] : []),
     ]} current={data.name} />
     <div className="store-single-product">
       <ProductGallery product={data} />
@@ -361,15 +396,16 @@ function ProductContent({ data }: { data: ShopProductDetails }) {
         <div className="store-buy-panel">
           <div className="detail-price-row"><strong className="store-detail-price">{currency(data.price)}</strong><StockBadge stock={data.stock} /></div>
           <div className="store-buy">
-          <Field label={t("Quantity")}><Input type="number" min={1} max={Math.min(data.stock || 1, 99)} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(data.stock || 1, 99, Number(event.target.value))))} /></Field>
+          <Field label={t("Quantity")}><Input type="number" min={1} max={Math.min(data.stock || 1, 99)} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(data.stock || 1, 99, Math.floor(Number(event.target.value)))))} /></Field>
             <AddToCart item={data} quantity={quantity} />
+            <FavoriteButton item={data} />
           </div>
         </div>
-        {data.description && <p className="detail-description">{(getLanguage() === 'fr' ? data.description_fr : data.description) || data.description}</p>}
-        <details className="product-specifications" open><summary><h2>{t('Technical specifications')}</h2></summary>
+        {(data.description || data.description_fr) && <p className="detail-description">{(getLanguage() === 'fr' && data.description_fr) || data.description || data.description_fr}</p>}
+        {Object.keys(localized(data.specifications, data.attributes)).length > 0 && <details className="product-specifications" open><summary><h2>{t('Technical specifications')}</h2></summary>
           <Facts values={Object.entries(localized(data.specifications, data.attributes))
             .map(([key, value]) => [titleCase(key), propertyValue(value)])} />
-        </details>
+        </details>}
       </div>
     </div>
     <section className="store-section" id="customer-reviews">
@@ -411,7 +447,8 @@ export function ForYou() {
     {!customer && <div className="notice"><span>{t("Sign in with a customer account to use your purchase history.")}</span><Link className="text-link" to="/sign-in" state={{ returnTo: '/for-you' }}>{t("Sign in")} <ArrowRight size={15} /></Link></div>}
     <DataState query={picks} label={t("Finding products")}>{(result) => <>
       <div className="store-section-heading"><div><h2>{result.strategy === 'personalized' ? t("Picked for you") : t("Popular in the store")}</h2>
-        <p>{result.strategy === 'personalized' ? t("Inspired by your purchases") : t("Popular products from completed purchases.")}</p></div></div>
+        <p>{result.strategy === 'personalized' ? t("Inspired by your purchases") : t("Popular products from completed purchases.")}
+          {result.algorithm && <strong> · {t(algorithms[result.algorithm].name)}</strong>}</p></div></div>
       <ProductCards items={result.items} reasons={result.reasons} />
     </>}</DataState>
   </>

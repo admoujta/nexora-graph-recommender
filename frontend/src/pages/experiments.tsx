@@ -17,6 +17,10 @@ const metricRows: { key: keyof Metrics; label: string; format: (value: number) =
   { key: 'coverage', label: 'Catalog coverage', format: percent },
   { key: 'average_execution_ms', label: 'Mean execution time', format: (value) => `${decimal(value, 4)} ms` },
 ]
+function percentWidth(ratio: number) {
+  return (ratio * 100) + '%'
+}
+
 const strategies = Object.keys(algorithms) as Algorithm[]
 
 export function AlgorithmComparison() {
@@ -39,6 +43,9 @@ export function AlgorithmComparison() {
               const best = (key === 'average_execution_ms' ? Math.min : Math.max)(...results.map((result) => result[key]))
               return <tr key={key}><th scope="row">{t(label)}</th>
                 {results.map((result, index) => <td className="numeric" key={strategies[index]}>
+                  {key !== 'average_execution_ms' && <span className="metric-bar" aria-hidden="true">
+                    <span style={{ width: percentWidth(result[key]) }} />
+                  </span>}
                   <span className={result[key] === best ? 'best-metric' : undefined}>{format(result[key])}{result[key] === best && <span className="sr-only">{t(", best observed")}</span>}</span>
                 </td>)}
               </tr>

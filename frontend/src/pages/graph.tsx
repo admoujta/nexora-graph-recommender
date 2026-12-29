@@ -17,7 +17,7 @@ import { entityTypes, relationshipTypes } from '@/lib/types'
 import type { EntityType, Graph, GraphNode, RelationshipType, SearchType } from '@/lib/types'
 
 const nodeColors: Record<EntityType, string> = {
-  Customer: '#23836c', Product: '#5366b2', Order: '#ab682d',
+  Customer: '#00877f', Product: '#2255d9', Order: '#ab682d',
   Review: '#a45280', Category: '#287d91', Brand: '#876ba9',
 }
 const prefixes: Record<EntityType, string> = {
@@ -30,7 +30,7 @@ function graphStyle(): StylesheetJson {
   return [
     { selector: 'node', style: {
       'background-color': 'data(color)', 'border-width': 2, 'border-color': css('--card'),
-      width: 22, height: 22, label: 'data(id)', 'font-family': 'Inter Variable, sans-serif', 'font-size': 12,
+      width: 22, height: 22, label: 'data(caption)', 'font-family': 'Inter Variable, sans-serif', 'font-size': 12,
       'font-weight': 600, color: css('--foreground'), 'text-margin-y': 5, 'text-valign': 'bottom',
       'text-outline-width': 2, 'text-outline-color': css('--card'),
     } },
@@ -53,7 +53,10 @@ export function GraphCanvas({ data, selected, onSelect }: { data: Graph; selecte
     if (!target.current) return
     const elements: ElementDefinition[] = [
       ...data.nodes.map((node) => ({
-        data: { id: node.id, color: nodeColors[node.type] },
+        data: {
+          id: node.id, color: nodeColors[node.type],
+          caption: node.id.length > 15 ? node.id.slice(0, 4) + '…' + node.id.slice(-5) : node.id,
+        },
         classes: node.id === data.root_id ? 'root' : '',
       })),
       ...data.edges.map((edge) => ({

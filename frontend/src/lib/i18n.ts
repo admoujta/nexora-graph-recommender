@@ -34,6 +34,10 @@ export const setLanguage = (language: Language) => void i18next.changeLanguage(l
 export const localized = <T,>(value: Partial<Record<Language, T>> | undefined, fallback: T): T =>
   value?.[getLanguage()] ?? value?.en ?? fallback
 
+export function departmentName(category: { name: string; name_fr?: string | null }) {
+  return getLanguage() === 'fr' ? category.name_fr ?? t(category.name) : category.name
+}
+
 export function useLanguage(): Language {
   useTranslation()
   return getLanguage()

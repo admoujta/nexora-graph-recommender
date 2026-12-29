@@ -2,7 +2,7 @@ import { t } from '@/lib/i18n'
 import { useState } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, LockKeyhole, Waypoints } from 'lucide-react'
+import { ArrowRight, LockKeyhole } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ErrorState, Field, Loading } from '@/components/shared'
@@ -52,11 +52,11 @@ export function SignIn({ admin = false }: { admin?: boolean }) {
   const registering = mode === 'register'
   return <div className="auth-layout">
     <div className="auth-art" aria-hidden="true">
-      <img src="/store/flagship-hero-small.webp" alt="" width={768} height={512} />
+      <img src="/store/nexora.webp" alt="" width={768} height={512} />
     </div>
     <section className="store-auth">
       <div className="store-auth-intro">
-        {admin ? <LockKeyhole size={31} /> : <Waypoints size={31} />}
+        {admin ? <LockKeyhole size={31} /> : <img width={34} height={34} alt="" src="/nexora.svg" />}
         <h1>{admin ? t("Admin sign-in") : registering ? t("Create your account") : t("Welcome back")}</h1>
         <p>{admin ? t("Sign in to manage the store and review the academic experiments.") : t("See your orders and recommendations based on your purchases.")}</p>
       </div>
@@ -71,7 +71,7 @@ export function SignIn({ admin = false }: { admin?: boolean }) {
         setParams(registering ? {} : { mode: 'register' }, { replace: true, state: location.state })
         setFeedback('')
       }}>
-        {registering ? t("Already have an account? Sign in") : t("New to SmartCommerce? Create an account")}
+        {registering ? t("Already have an account? Sign in") : t("New to NEXORA? Create an account")}
       </button>}
     </section>
   </div>

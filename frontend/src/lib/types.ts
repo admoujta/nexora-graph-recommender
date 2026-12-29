@@ -15,7 +15,7 @@ export interface Product {
   attributes: Record<string, string | number | boolean | null>
 }
 
-export interface Category { category_id: string; name: string; description: string | null }
+export interface Category { custom?: boolean; name_fr?: string | null; category_id: string; name: string; description: string | null }
 export interface Brand { brand_id: string; name: string; country: string | null }
 export interface ProductDetails extends Product {
   category: Category | null

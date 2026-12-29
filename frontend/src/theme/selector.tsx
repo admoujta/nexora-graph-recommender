@@ -13,7 +13,7 @@ export function ThemeSelector({ withLabel = false }: { withLabel?: boolean }) {
   const theme = useTheme()
   const Icon = choices[theme].icon
   return <DropdownMenu.Root>
-    <DropdownMenu.Trigger className={`shell-control${withLabel ? ' labeled' : ''}`} title={t('Appearance')} aria-label={t('Appearance')}>
+    <DropdownMenu.Trigger className={`shell-control${withLabel ? ' labeled' : ''}`} title={t('Appearance')} aria-label={withLabel ? t('Appearance') + ' · ' + t(choices[theme].label) : t('Appearance')}>
       <Icon size={17} />
       {withLabel && <span>{t(choices[theme].label)}</span>}
     </DropdownMenu.Trigger>

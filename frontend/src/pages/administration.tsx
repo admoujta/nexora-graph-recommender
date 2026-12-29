@@ -1,3 +1,5 @@
+import { RecordEditor, RemoveRecord } from './management'
+import { departmentName } from '@/lib/i18n'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -15,7 +17,7 @@ import { useSession } from '@/store/use-session'
 import { usePresentation } from '@/store/presentation'
 import { algorithms } from '@/lib/algorithms'
 import { apiRequest, queryPath, useApi, useDebouncedValue } from '@/lib/api'
-import { currency, date, number, percent, titleCase } from '@/lib/format'
+import { currency, date, percent, titleCase } from '@/lib/format'
 import type { Algorithm, Category, Graph, Page } from '@/lib/types'
 import type { Account, DemoOrder, DisplayBrand, ManagedReview, RecommendationSettings, ShopProduct } from '@/store/types'
 import { GraphCanvas } from './graph'
@@ -25,14 +27,17 @@ function useSearchList(path: string) {
   const search = params.get('q') ?? ''
   const q = useDebouncedValue(search.trim())
   const page = params.get('page') ?? '1'
-  const change = (key: 'q' | 'page', value: string) => {
+  const change = (key: string, value: string) => {
     const next = new URLSearchParams(params)
-    if (key === 'q') next.delete('page')
+    if (key !== 'page') next.delete('page')
     if (value) next.set(key, value)
     else next.delete(key)
     setParams(next, { replace: key === 'q' })
   }
-  return { search, q, page, change, url: queryPath(path, { q, page }) }
+  const sort = params.get('sort') ?? ''
+  const rating = params.get('rating') ?? ''
+  const state = params.get('state') ?? ''
+  return { search, q, page, change, sort, rating, state, url: queryPath(path, { q, page, sort, rating, state }) }
 }
 
 function ResultSearch({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
@@ -48,7 +53,7 @@ export function StoreCatalogAdmin() {
   const categories = useApi<Category[]>('/shop/categories')
   const [sort, direction] = (params.get('sort') ?? 'name:asc').split(':')
   const query = useApi<Page<ShopProduct>>(queryPath('/admin/products', {
-    q, page,
+    q, page, visibility: params.get('visibility'),
     brand: params.get('brand'), category_id: params.get('category_id'), stock: params.get('stock'), sort, direction,
   }))
   const filter = (key: string, value: string) => {
@@ -60,6 +65,7 @@ export function StoreCatalogAdmin() {
   }
   return <>
     <PageHeader title={t("Manage products")} description={t("Create products, update storefront listings, and set available inventory.")}>
+      <Link className="outline-link" to="/admin/products">{t('Academic catalog')}</Link>
       <Link className="primary-link" to="/admin/store/products/new"><PackagePlus size={17} />{t("Add product")}</Link>
     </PageHeader>
     <Panel>
@@ -69,7 +75,10 @@ export function StoreCatalogAdmin() {
           <option value="">{t('All brands')}</option>{brands.data?.map((item) => <option value={item.slug} key={item.slug}>{item.name}</option>)}
         </select></Field>
         <Field label={t('Category')}><select value={params.get('category_id') ?? ''} onChange={(e) => filter('category_id', e.target.value)}>
-          <option value="">{t('All categories')}</option>{categories.data?.map((item) => <option value={item.category_id} key={item.category_id}>{t(item.name)}</option>)}
+          <option value="">{t('All categories')}</option>{categories.data?.map((item) => <option value={item.category_id} key={item.category_id}>{departmentName(item)}</option>)}
+        </select></Field>
+        <Field label={t('Visibility')}><select value={params.get('visibility') ?? ''} onChange={(e) => filter('visibility', e.target.value)}>
+          <option value="">{t('All listings')}</option><option value="active">{t('Active')}</option><option value="archived">{t('Archived')}</option>
         </select></Field>
         <Field label={t('Stock')}><select value={params.get('stock') ?? ''} onChange={(e) => filter('stock', e.target.value)}>
           <option value="">{t('All stock levels')}</option><option value="in_stock">{t('In stock')}</option><option value="out_of_stock">{t('Out of stock')}</option>
@@ -84,7 +93,7 @@ export function StoreCatalogAdmin() {
           <tbody>{data.items.map((item) => <tr key={item.product_id}>
             <td><div className="product-cell"><ProductImage className="table-photo" image={item.image} alt={localized(item.image_alt, item.name)} /><div><Link className="row-primary" to={`/admin/store/products/${item.product_id}`}>{item.name}</Link><small>{item.product_id} · {localized(item.variant, '')}</small></div></div></td>
             <td><div className="table-brand">{item.brand_name && <><BrandLogo name={item.brand_name} logo={brands.data?.find((brand) => brand.slug === item.brand_slug)?.logo} />{item.brand_name}</>}</div></td>
-            <td>{t(categories.data?.find((category) => category.category_id === item.category_id)?.name ?? item.category_id)}</td>
+            <td>{departmentName(categories.data?.find((category) => category.category_id === item.category_id) ?? { name: item.category_id })}</td>
             <td><Badge variant={item.active ? 'secondary' : 'outline'}>{item.active ? t("Active") : t("Archived")}</Badge></td>
             <td><StockBadge stock={item.stock} /></td><td className="numeric">{currency(item.price)}</td>
             <td><Link className="text-link" to={`/admin/store/products/${item.product_id}`}>{t("Edit")}</Link></td>
@@ -113,7 +122,7 @@ function ProductForm({ initial }: { initial?: ShopProduct }) {
     mutationFn: () => apiRequest<ShopProduct>(initial ? `/admin/products/${initial.product_id}` : '/admin/products', {
       method: initial ? 'PUT' : 'POST',
       body: JSON.stringify({
-        name, category_id: category, brand_id: initial?.brand_id ?? 'BR001', brand_slug: brand, description, description_fr: descriptionFr,
+        name, category_id: category, brand_slug: brand, description, description_fr: descriptionFr,
         price_minor: Math.round(Number(price) * 100), stock: Number(stock), active,
       }),
     }),
@@ -123,14 +132,18 @@ function ProductForm({ initial }: { initial?: ShopProduct }) {
     },
   })
   return <Panel title={t("Storefront listing")} description={t("Storefront changes are scoped to demonstration inventory.")}>
-    <form className="admin-form" onSubmit={(event) => { event.preventDefault(); save.mutate() }}>
+    <form className="admin-form" onSubmit={(event) => {
+      event.preventDefault()
+      if (!initial?.active || active || window.confirm(t('Archive this product? Existing orders will be kept.'))) save.mutate()
+    }}>
+      {initial?.image && <p className="muted">{t('Catalog images retain their original brand and category.')}</p>}
       {initial && <ProductImage className="editor-photo" image={initial.image} alt={localized(initial.image_alt, initial.name)} />}
       <Field label={t("Product name")}><Input required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></Field>
       <div className="admin-form-grid">
-        <Field label={t("Category")}><select required value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value="">{t("Select category")}</option>{categories.data?.map((item) => <option key={item.category_id} value={item.category_id}>{t(item.name)}</option>)}
+        <Field label={t("Category")}><select required disabled={Boolean(initial?.image)} value={category} onChange={(event) => setCategory(event.target.value)}>
+          <option value="">{t("Select category")}</option>{categories.data?.map((item) => <option key={item.category_id} value={item.category_id}>{departmentName(item)}</option>)}
         </select></Field>
-        <Field label={t("Brand")}><select required value={brand} onChange={(event) => setBrand(event.target.value)}>
+        <Field label={t("Brand")}><select required disabled={Boolean(initial?.image)} value={brand} onChange={(event) => setBrand(event.target.value)}>
           <option value="">{t("Select brand")}</option>{brands.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
         </select></Field>
         <Field label={t("Price (MAD)")}><Input type="number" min={0} max={1_000_000} step="0.01" required value={price} onChange={(event) => setPrice(event.target.value)} /></Field>
@@ -156,7 +169,7 @@ export function ManageProductPage() {
   </>
 }
 
-function CustomerRow({ account }: { account: Account }) {
+function CustomerRow({ account, filtering }: { account: Account; filtering: boolean }) {
   const [name, setName] = useState(account.name)
   const [active, setActive] = useState(account.active)
   const cache = useQueryClient()
@@ -167,26 +180,40 @@ function CustomerRow({ account }: { account: Account }) {
   return <tr>
     <td><strong>{account.name}</strong><small>{account.account_id}</small></td><td>{account.email}</td>
     <td>{account.academic_customer_id ? <Link className="text-link" to={`/admin/customers/${account.academic_customer_id}`}>{account.academic_customer_id} <ArrowUpRight size={14}/></Link> : '—'}</td>
-    <td><form className="admin-inline" onSubmit={(event) => { event.preventDefault(); save.mutate() }}>
-      <Input aria-label={t("Name for {{v1}}", { v1: account.email })} required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
-      <label className="store-check"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} /> {t("Active")}</label>
-      <Button variant="outline" size="sm" disabled={save.isPending || (name === account.name && active === account.active)} type="submit">{t("Save")}</Button>
+    <td><form className="admin-inline" onSubmit={(event) => {
+      event.preventDefault()
+      if (!account.active || active || window.confirm(t('Disable this account and revoke all sessions?'))) save.mutate()
+    }}>
+      <Input disabled={filtering} aria-label={t("Name for {{v1}}", { v1: account.email })} required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+      <label className="store-check"><input type="checkbox" disabled={filtering} checked={active} onChange={(event) => setActive(event.target.checked)} /> {t("Active")}</label>
+      <Button variant="outline" size="sm" disabled={filtering || save.isPending || (name === account.name && active === account.active)} type="submit">{t("Save")}</Button>
       {save.error && <span className="inline-error" role="alert">{save.error.message}</span>}
     </form></td>
   </tr>
 }
 
 export function ManageCustomers() {
-  const { search, change, url } = useSearchList('/admin/customers')
+  const { search, q, change, url, state, sort } = useSearchList('/admin/customers')
   const query = useApi<Page<Account>>(url)
   return <>
-    <PageHeader title={t("Manage shoppers")} description={t("Edit registered shopper profiles and control storefront access.")} />
+    <PageHeader title={t("Manage shoppers")} description={t("Edit registered shopper profiles and control storefront access.")}>
+      <Link className="outline-link" to="/admin/customers">{t('Academic customers')}</Link>
+      <RecordEditor resource="customers" />
+    </PageHeader>
     <Panel>
       <ResultSearch label={t("Search shopper accounts")} value={search} onChange={(next) => change('q', next)} />
+      <div className="filter-bar compact-filters admin-catalog-filters">
+        <Field label={t('Status')}><select value={state} onChange={(e) => change('state', e.target.value)}>
+          <option value="">{t('All accounts')}</option><option value="active">{t('Active')}</option><option value="archived">{t('Archived')}</option>
+        </select></Field>
+        <Field label={t('Sort by')}><select value={sort} onChange={(e) => change('sort', e.target.value)}>
+          <option value="">{t('Name A–Z')}</option><option value="descending">{t('Name Z–A')}</option><option value="email">{t('Email')}</option>
+        </select></Field>
+      </div>
       <DataState query={query} label={t("Loading shopper accounts")}>{(data) => <>
         {data.items.length ? <div className="table-wrap"><table className="data-table">
           <thead><tr><th scope="col">{t("Shopper")}</th><th scope="col">{t("Email")}</th><th scope="col">{t("Academic profile")}</th><th scope="col">{t("Account settings")}</th></tr></thead>
-          <tbody>{data.items.map((account) => <CustomerRow key={account.account_id} account={account} />)}</tbody>
+          <tbody>{data.items.map((account) => <CustomerRow key={account.account_id} account={account} filtering={search.trim() !== q} />)}</tbody>
         </table></div> : <Empty title={t("No matching shopper accounts")} />}
         <Pagination page={data} onPage={(next) => change('page', String(next))} />
       </>}</DataState>
@@ -208,7 +235,9 @@ export function ManageOrders() {
     setFilters(next)
   }
   return <>
-    <PageHeader title={t("Manage live orders")} description={t("Track demo orders, control fulfillment, and inspect graph synchronization.")} />
+    <PageHeader title={t("Manage live orders")} description={t("Track demo orders, control fulfillment, and inspect graph synchronization.")}>
+      <Link className="outline-link" to="/admin/orders">{t('Academic orders')}</Link>
+    </PageHeader>
     <Panel>
       <ResultSearch label={t("Search live orders")} value={search} onChange={(next) => change('q', next)} />
       <div className="filter-bar compact-filters admin-catalog-filters">
@@ -239,9 +268,15 @@ function DemoGraph({ data }: { data: Graph }) {
   const node = data.nodes.find((item) => item.id === selected)
   return <>
     <GraphCanvas data={data} selected={selected} onSelect={select} />
+    <div className="projection-legend">
+      <strong>{t('Customer')}</strong><span>SC_PLACED →</span><strong>{t('Order')}</strong>
+      <span>SC_CONTAINS →</span><strong>{t('Products')}</strong>
+    </div>
     {node && <div className="admin-form"><Field label={t("Selected node")}><select value={node.id} onChange={(event) => select(event.target.value)}>
       {data.nodes.map((item) => <option key={item.id} value={item.id}>{t(item.type)} · {item.label}</option>)}
-    </select></Field><p className="muted">{node.id} · {t(node.type)}</p></div>}
+    </select></Field><p className="muted">{node.id} · {t(node.type)}</p>
+      {data.edges.filter((edge) => edge.source === node.id || edge.target === node.id).map((edge) =>
+        <p className="projection-edge" key={edge.id}>{edge.source} → {edge.target}</p>)}</div>}
   </>
 }
 
@@ -272,7 +307,7 @@ export function ManageOrderPage() {
           <div className="admin-form order-actions">
             {data.status === 'completed' && data.fulfillment === 'unfulfilled' && <>
               <Button disabled={update.isPending} onClick={() => update.mutate('ship')}>{t("Mark as shipped")}</Button>
-              <Button variant="outline" disabled={update.isPending} onClick={() => update.mutate('cancel')}>{t("Cancel order")}</Button>
+              <Button variant="outline" disabled={update.isPending} onClick={() => { if (window.confirm(t('Cancel this order and restore inventory?'))) update.mutate('cancel') }}>{t("Cancel order")}</Button>
             </>}
             {data.status === 'completed' && data.fulfillment === 'shipped' && <Button disabled={update.isPending} onClick={() => update.mutate('deliver')}>{t("Mark as delivered")}</Button>}
             <Button variant="outline" disabled={update.isPending || data.graph_synced} onClick={() => update.mutate('sync')}><RefreshCw size={14} />{t("Retry graph sync")}</Button>
@@ -332,38 +367,6 @@ export function StorefrontStrategy() {
 }
 
 
-export function TaxonomyPage({ scope }: { scope?: 'categories' | 'brands' }) {
-  const categories = useApi<Category[]>('/shop/categories', { enabled: scope !== 'brands' })
-  const brands = useApi<DisplayBrand[]>('/admin/brands', { enabled: scope !== 'categories' })
-  const [search, setSearch] = useState('')
-  return <>
-    <PageHeader title={t(scope === 'categories' ? 'Categories' : scope === 'brands' ? 'Brands' : 'Categories & Brands')}
-      description={t(scope === 'categories' ? 'Browse departments and open their storefront inventory.' : 'Browse and edit commercial brand profiles.')} />
-    {scope !== 'brands' && <Panel title={t('Store departments')}><DataState query={categories}>{(items) =>
-      <div className="table-wrap"><table className="data-table">
-        <thead><tr><th scope="col">{t('Category')}</th><th scope="col">{t('Business ID')}</th><th scope="col">{t('Actions')}</th></tr></thead>
-        <tbody>{items.map((item) => <tr key={item.category_id}><th scope="row">{t(item.name)}</th><td>{item.category_id}</td>
-          <td><Link className="text-link" to={queryPath('/admin/store/products', { category_id: item.category_id })}>{t('View products')}<ArrowUpRight size={14} /></Link></td>
-        </tr>)}</tbody>
-      </table></div>
-    }</DataState></Panel>}
-    {scope !== 'categories' && <Panel title={t('Brand profiles')}>
-      <ResultSearch value={search} onChange={setSearch} label={t('Search brands')} />
-      <DataState query={brands}>{(items) => {
-        const found = items.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
-        return found.length ? <div className="table-wrap"><table className="data-table">
-          <thead><tr><th scope="col">{t('Brand')}</th><th scope="col">{t('Description')}</th><th scope="col" className="numeric">{t('Products')}</th><th scope="col">{t('Actions')}</th></tr></thead>
-          <tbody>{found.map((item) => <tr key={item.slug}>
-            <td><div className="table-brand"><BrandLogo name={item.name} logo={item.logo} /><strong>{item.name}</strong></div></td>
-            <td>{localized(item.description, '')}</td><td className="numeric">{number(item.product_count)}</td>
-            <td><div className="table-brand"><Link className="text-link" to={`/admin/store/brands/${item.slug}`}>{t('Edit brand')}</Link><Link to={queryPath('/admin/store/products', { brand: item.slug })} className="text-link">{t('View products')}</Link></div></td>
-          </tr>)}</tbody>
-        </table></div> : <Empty title={t('No brands found')} />
-      }}</DataState>
-    </Panel>}
-  </>
-}
-
 export function GeneralSettings() {
   const account = useSession().data
   return <>
@@ -415,7 +418,7 @@ export function AdminBrandPage() {
 
 
 export function StoreReviewsAdmin() {
-  const { search, change, url } = useSearchList('/admin/reviews')
+  const { search, change, url, sort, rating } = useSearchList('/admin/reviews')
   const presentation = usePresentation()
   const query = useApi<Page<ManagedReview>>(url)
   return <>
@@ -424,12 +427,21 @@ export function StoreReviewsAdmin() {
     </PageHeader>
     <Panel>
       <ResultSearch value={search} onChange={(value) => change('q', value)} label={t('Search reviews')} />
-      <DataState query={query} label={t('Loading reviews')}>{(data) => <>
+      <div className="filter-bar compact-filters admin-catalog-filters">
+        <Field label={t('Rating')}><select value={rating} onChange={(e) => change('rating', e.target.value)}>
+          <option value="">{t('All ratings')}</option>{[5,4,3,2,1].map((value) => <option key={value} value={value}>{value} / 5</option>)}
+        </select></Field>
+        <Field label={t('Sort by')}><select value={sort} onChange={(e) => change('sort', e.target.value)}>
+          <option value="">{t('Most recent')}</option><option value="oldest">{t('Oldest first')}</option><option value="rating">{t('Highest rating')}</option>
+        </select></Field>
+      </div>
+      <DataState query={query} label={t("Loading reviews")}>{(data) => <>
         {data.items.length ? <div className="table-wrap"><table className="data-table">
-          <thead><tr><th scope="col">{t('Product')}</th><th scope="col">{t('Customer')}</th><th scope="col">{t('Rating')}</th><th scope="col">{t('Comment')}</th><th scope="col">{t('Date')}</th></tr></thead>
+          <thead><tr><th scope="col">{t('Product')}</th><th scope="col">{t('Customer')}</th><th scope="col">{t('Rating')}</th><th scope="col">{t('Comment')}</th><th scope="col">{t('Date')}</th><th scope="col">{t('Actions')}</th></tr></thead>
           <tbody>{data.items.map((item) => <tr key={item.review_id}>
             <td><Link className="row-primary" to={`/admin/store/products/${item.product_id}`}>{presentation.data?.[item.product_id]?.name ?? item.product_id}</Link></td>
             <td>{item.author}</td><td><Rating value={item.rating} /></td><td>{item.comment}</td><td>{date(item.created_at)}</td>
+            <td><RemoveRecord name={item.author + ' · ' + item.product_id} path={`/admin/reviews/${encodeURIComponent(item.review_id)}`} /></td>
           </tr>)}</tbody>
         </table></div> : <Empty title={t('No matching reviews')} />}
         <Pagination page={data} onPage={(next) => change('page', String(next))} />

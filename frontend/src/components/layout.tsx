@@ -1,9 +1,10 @@
+import { Nexora } from './nexora'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, ArrowUpRight, BarChart3, ChevronDown, ChevronRight, CircleHelp, Database, LayoutDashboard,
   LogOut, Menu, MessageSquare, Network, Package, PanelLeftClose, PanelLeftOpen, Settings2, Store,
-  Search, ShoppingCart, Sparkles, Tag, Tags, Users, Waypoints,
+  Search, ShoppingCart, Sparkles, Tag, Tags, Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -62,9 +63,8 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed?: boolean; onNavi
     <Icon size={17} strokeWidth={1.8} />{!collapsed && <span>{t(label)}</span>}
   </NavLink>
   return <>
-    <Link to="/admin" className="brand" onClick={onNavigate} aria-label={t('SmartCommerce overview')}>
-      <span className="brand-mark"><Waypoints size={21} strokeWidth={2.4} /></span>
-      {!collapsed && <span><strong>SmartCommerce</strong><small>{t('Administration')}</small></span>}
+    <Link to="/admin" className="brand" onClick={onNavigate} aria-label={t('NEXORA Admin overview')}>
+      <Nexora compact={collapsed} admin />
     </Link>
     <nav className="navigation" aria-label={t('Main navigation')}>
       {sections.map(({ label, items }) => {
@@ -90,8 +90,8 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed?: boolean; onNavi
       <Link to="/" className="nav-item" aria-label={t('View Store')} onClick={onNavigate}>
         <Store size={17} />{!collapsed && <><span>{t('View Store')}</span><ArrowUpRight size={13} className="ml-auto" /></>}
       </Link>
-      <Link className="nav-item admin-identity" to="/admin/settings" aria-label={t('Administrator profile')} onClick={onNavigate}>
-        <span className="sidebar-avatar">{initials(account?.name ?? 'SmartCommerce')}</span>
+      <Link className="nav-item admin-identity" to="/admin/settings" aria-label={collapsed ? t('Administrator profile') : undefined} onClick={onNavigate}>
+        <span className="sidebar-avatar">{initials(account?.name ?? 'NEXORA Admin')}</span>
         {!collapsed && <span><strong>{account?.name ?? t('Administrator')}</strong><small>{t('Administrator profile')}</small></span>}
       </Link>
       <button className="nav-item" aria-label={t('Sign out')} disabled={logout.isPending} onClick={() => logout.mutate()}>
@@ -192,7 +192,7 @@ export function Layout() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
-    document.title = `${pageTitle} · SmartCommerce`
+    document.title = `${pageTitle} · NEXORA Admin`
   }, [pathname, pageTitle])
 
   return <div className={`app-shell${collapsed ? ' sidebar-collapsed' : ''}`}>
@@ -214,8 +214,8 @@ export function Layout() {
           </nav>
         </div>
         <div className="topbar-actions">
-          <button ref={searchTrigger} className="global-trigger" aria-keyshortcuts="Control+k Meta+k" aria-label={t("Open global search")} onClick={() => setSearch(true)}>
-            <Search size={16} /><span>{t("Search records")}</span><kbd>{/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
+          <button ref={searchTrigger} className="global-trigger" aria-keyshortcuts="Control+k Meta+k" onClick={() => setSearch(true)}>
+            <Search size={16} /><span>{t("Search records")}</span><kbd>{/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd><i className="sr-only">{t("Open global search")}</i>
           </button>
           <Link to="/admin/system" className={`topbar-health ${health.data?.status === 'ok' ? 'healthy' : ''}`} title={t(status)}>
             <span className="status-dot" /><span>{t(status)}</span>
@@ -233,7 +233,7 @@ export function Layout() {
         mobileTrigger.current?.focus({ preventScroll: true })
       }}>
         <DialogTitle className="sr-only">{t("Navigation")}</DialogTitle>
-        <DialogDescription className="sr-only">{t("SmartCommerce pages")}</DialogDescription>
+        <DialogDescription className="sr-only">{t("NEXORA Admin pages")}</DialogDescription>
         <SidebarContent onNavigate={() => setMobile(false)} />
       </DialogContent>
     </Dialog>

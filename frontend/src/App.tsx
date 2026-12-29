@@ -14,6 +14,7 @@ import { AccountPage } from '@/store/account'
 import { t, useLanguage } from '@/lib/i18n'
 
 const Home = lazy(() => import('@/store/catalog').then((pages) => ({ default: pages.Home })))
+const Favorites = lazy(() => import('@/store/catalog').then((pages) => ({ default: pages.Favorites })))
 const StoreCatalog = lazy(() => import('@/store/catalog').then((pages) => ({ default: pages.StoreCatalog })))
 const StoreProductPage = lazy(() => import('@/store/catalog').then((pages) => ({ default: pages.StoreProductPage })))
 const ForYou = lazy(() => import('@/store/catalog').then((pages) => ({ default: pages.ForYou })))
@@ -27,7 +28,7 @@ const ManageProductPage = lazy(() => import('@/pages/administration').then((page
 const ManageCustomers = lazy(() => import('@/pages/administration').then((pages) => ({ default: pages.ManageCustomers })))
 const ManageOrders = lazy(() => import('@/pages/administration').then((pages) => ({ default: pages.ManageOrders })))
 const StoreReviewsAdmin = lazy(() => import('@/pages/administration').then((pages) => ({ default: pages.StoreReviewsAdmin })))
-const TaxonomyPage = lazy(() => import('@/pages/administration').then((pages) => ({ default: pages.TaxonomyPage })))
+const TaxonomyPage = lazy(() => import('@/pages/management').then((pages) => ({ default: pages.TaxonomyPage })))
 const AdminBrandPage = lazy(() => import('@/pages/administration').then((pages) => ({ default: pages.AdminBrandPage })))
 const GeneralSettings = lazy(() => import('@/pages/administration').then((pages) => ({ default: pages.GeneralSettings })))
 const ManageOrderPage = lazy(() => import('@/pages/administration').then((pages) => ({ default: pages.ManageOrderPage })))
@@ -52,6 +53,7 @@ export default function App() {
   <CartProvider><Suspense fallback={<Loading label={t("Loading page")} />}><Routes>
     <Route element={<StoreLayout />}>
       <Route index element={<Home />} />
+      <Route path="favorites" element={<Favorites />} />
       <Route path="products" element={<StoreCatalog />} />
       <Route path="products/:productId" element={<StoreProductPage />} />
       <Route path="brands" element={<StoreBrands />} />
@@ -74,7 +76,8 @@ export default function App() {
         <Route path="taxonomy" element={<TaxonomyPage />} />
         <Route path="taxonomy/:brandSlug" element={<AdminBrandPage />} />
         <Route path="settings" element={<GeneralSettings />} />
-        <Route path="products" element={<ProductCatalog />} />
+        <Route path="favorites" element={<Favorites />} />
+      <Route path="products" element={<ProductCatalog />} />
         <Route path="products/:productId" element={<ProductPage />} />
         <Route path="customers" element={<Customers />} />
         <Route path="customers/:customerId" element={<CustomerPage />} />

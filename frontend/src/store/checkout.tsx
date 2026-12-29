@@ -39,6 +39,13 @@ function PurchaseSummary({ viaCheckout = false, details }: {
   </Panel>
 }
 
+function CheckoutSteps({ current }: { current: number }) {
+  return <ol className="checkout-steps">{['Cart', 'Payment', 'Confirmation'].map((label, index) =>
+    <li key={label} aria-current={current === index ? 'step' : undefined}>
+      <span>{current > index ? <CheckCircle2 size={17} /> : index + 1}</span>{t(label)}
+    </li>)}</ol>
+}
+
 export function CartPage() {
   const { lines, change } = useCart()
   const details = useCartProducts()
@@ -46,7 +53,9 @@ export function CartPage() {
   return <>
     <StoreBreadcrumbs current={t("Your cart")} />
     <header className="store-page-head"><h1>{t("Your cart")}</h1></header>
-    {!lines.length ? <Panel><Empty title={t("Your cart is empty")} description={t("Add a product from the catalog to start an order.")} /></Panel>
+    <CheckoutSteps current={0} />
+    {!lines.length ? <Panel><Empty title={t("Your cart is empty")} description={t("Add a product from the catalog to start an order.")} />
+      <div className="store-empty-actions"><Link className="primary-link" to="/products">{t('Back to shopping')}</Link></div></Panel>
       : <div className="store-checkout-grid">
         <Panel title={t("Cart items")}>
           <ul className="store-cart-list">{lines.map((line, index) => {
@@ -103,6 +112,7 @@ export function CheckoutPage() {
   return <>
     <StoreBreadcrumbs current={t("Checkout")} links={[{ label: t("Cart"), to: "/cart" }]} />
     <header className="store-page-head"><h1>{t("Checkout")}</h1><p>{t("Use fictional delivery details for this demonstration.")}</p></header>
+    <CheckoutSteps current={1} />
     {!lines.length ? <Panel><Empty title={t("No items to checkout")} /><div className="store-empty-actions"><Link to="/products" className="primary-link"><ShoppingBag size={15} />{t("Shop the catalog")}</Link></div></Panel>
       : <div className="store-checkout-grid">
         <form className="store-checkout-form" onSubmit={(event) => { event.preventDefault(); if (valid) place.mutate() }}>
@@ -141,14 +151,15 @@ export function ReceiptPage() {
       <p className="order-reference">{orderId}</p>
     </header>
     <DataState query={order} label={t("Loading order")}>{(data) => <>
+      {data.status === 'completed' && <CheckoutSteps current={2} />}
       {data.status === 'completed' && <div className="notice receipt-notice"><CheckCircle2 size={21} />{t("Order placed with an approved simulated payment.")}</div>}
       <div className="store-checkout-grid">
         <Panel title={t("Order items")} description={date(data.created_at)} action={<OrderBadge status={data.status} />}>
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th scope="col">{t("Product")}</th><th scope="col" className="numeric">{t("Quantity")}</th><th scope="col" className="numeric">{t("Subtotal")}</th></tr></thead>
             <tbody>{data.items.map((line) => <tr key={line.product_id}>
-              <td><div className="product-cell"><ProductImage className="table-photo" image={line.image ?? presentation.data?.[line.product_id]?.image} alt={presentation.data?.[line.product_id]?.name ?? line.name} />
-                <div><Link className="row-primary" to={`/products/${line.product_id}`}>{presentation.data?.[line.product_id]?.name ?? line.name}</Link>
+              <td><div className="product-cell"><ProductImage className="table-photo" image={line.image ?? presentation.data?.[line.product_id]?.image} alt={line.name} />
+                <div><Link className="row-primary" to={`/products/${line.product_id}`}>{line.name}</Link>
                 <small>{localized(line.variant, '')}</small></div></div></td><td className="numeric">{line.quantity}</td>
               <td className="numeric">{currency(line.unit_price_minor * line.quantity / 100)}</td>
             </tr>)}</tbody>

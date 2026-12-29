@@ -90,6 +90,7 @@ export interface DemoStats {
 }
 
 export interface DisplayBrand {
+  custom: boolean
   slug: string
   name: string
   description: Partial<Record<'en' | 'fr', string>>

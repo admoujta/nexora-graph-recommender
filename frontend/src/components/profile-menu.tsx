@@ -23,7 +23,7 @@ export function ProfileMenu({ admin = false }: { admin?: boolean }) {
   ]
   return <>
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="shell-control" aria-label={t(admin ? 'Administrator profile' : 'My account')}>
+      <DropdownMenu.Trigger className="shell-control" aria-label={[data && initials(data.name), t(admin ? 'Administrator profile' : 'My account')].filter(Boolean).join(' · ')}>
         {data ? <span className="profile-avatar">{initials(data.name)}</span> : <UserRound size={19} />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

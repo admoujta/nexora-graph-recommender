@@ -1,3 +1,4 @@
+import { departmentName } from '@/lib/i18n'
 import { useId, useState } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -23,9 +24,9 @@ export function StoreSearch({ categories }: { categories: Category[] }) {
     enabled: open && debounced === term,
   })
   const products = debounced === term ? query.data?.items ?? [] : []
-  const categoryMatches = categories.filter((category) => t(category.name).toLocaleLowerCase().includes(term.toLocaleLowerCase())).slice(0, 3)
+  const categoryMatches = categories.filter((category) => departmentName(category).toLocaleLowerCase().includes(term.toLocaleLowerCase())).slice(0, 3)
   const options = [
-    ...categoryMatches.map((category) => ({ href: queryPath('/products', { category_id: category.category_id }), label: t(category.name), detail: t('Category'), image: null })),
+    ...categoryMatches.map((category) => ({ href: queryPath('/products', { category_id: category.category_id }), label: departmentName(category), detail: t('Category'), image: null })),
     ...products.map((product) => ({ href: `/products/${product.product_id}`, label: product.name, detail: currency(product.price), image: product.image })),
   ]
   const all = queryPath('/products', { q: term })
