@@ -1,38 +1,34 @@
 <div align="center">
 
-<h1>🛍️ SmartCommerce Graph Recommender</h1>
+<img src="frontend/public/nexora.svg" width="100" alt="NEXORA logo">
 
-<h3>NEXORA · Shop smarter. Discover more.</h3>
+# N E X O R A
 
-<p><strong>Connected data. Explainable recommendations. Intelligent shopping.</strong></p>
+### Shop smarter. Discover more.
 
-<p>Personal Engineering Project · Big Data &amp; NoSQL · Full-Stack Development</p>
+**SmartCommerce Graph Recommender**  
+*Connected data · Explainable recommendations · Intelligent commerce*
 
-<p>
-  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&amp;logo=mongodb&amp;logoColor=white">
-  <img alt="Neo4j" src="https://img.shields.io/badge/Neo4j-4581C3?style=flat-square&amp;logo=neo4j&amp;logoColor=white">
-  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white">
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&amp;logo=fastapi&amp;logoColor=white">
-  <img alt="React" src="https://img.shields.io/badge/React-087EA4?style=flat-square&amp;logo=react&amp;logoColor=white">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white">
-  <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&amp;logo=docker&amp;logoColor=white">
-</p>
+[![MongoDB](https://img.shields.io/badge/MongoDB-8.0-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Neo4j](https://img.shields.io/badge/Neo4j-5.26-4581C3?style=for-the-badge&logo=neo4j&logoColor=white)](https://neo4j.com/)
+[![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 
-<p>
-  <img alt="800 products" src="https://img.shields.io/badge/800%20products-123D32?style=flat-square">
-  <img alt="3 recommendation engines" src="https://img.shields.io/badge/3%20recommendation%20engines-123D32?style=flat-square">
-  <img alt="FR / EN" src="https://img.shields.io/badge/FR%20%2F%20EN-334155?style=flat-square">
-  <img alt="Light / Dark" src="https://img.shields.io/badge/Light%20%2F%20Dark-334155?style=flat-square">
-</p>
+[![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 
-<p>
-  <a href="#overview">Overview</a> ·
-  <a href="#application-preview">Screenshots</a> ·
-  <a href="#quick-start">Quick Start</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#recommendation-engine">Algorithms</a> ·
-  <a href="#database-performance">Benchmarks</a>
-</p>
+![Languages](https://img.shields.io/badge/Language-FR%20%2F%20EN-154BE5?style=flat-square)
+![Themes](https://img.shields.io/badge/Theme-Light%20%2F%20Dark-334155?style=flat-square)
+![Tests](https://img.shields.io/badge/Reported%20tests-51%20passed-16805D?style=flat-square)
+
+<img src="frontend/public/store/nexora.webp" width="100%" alt="NEXORA campaign artwork">
+
+**A full-stack engineering project combining document databases, graph analytics and personalized product discovery.**
+
+[Explore the application](#application-preview) · [Quick start](#quick-start) · [Architecture](#architecture) · [Recommendation engine](#recommendation-engine) · [Benchmarks](#database-performance) · [Soutenance 🇫🇷](#soutenance)
+
+<sub>Big Data & NoSQL · EMSI · Academic engineering project</sub>
 
 </div>
 
@@ -40,7 +36,7 @@
 
 <a name="overview"></a>
 
-## 📌 Overview
+## 01 · Project overview
 
 **SmartCommerce Graph Recommender** is a Big Data and NoSQL project. The **NEXORA** storefront uses completed purchases to recommend products. **NEXORA Admin** lets you manage the demonstration shop, trace a recommendation through Neo4j and compare it with the results of a reproducible temporal evaluation.
 
@@ -72,7 +68,7 @@ Both experiences share a visual identity with French and English localization, p
 
 <a name="application-preview"></a>
 
-## 🖼️ Application preview
+## 02 · Application showcase
 
 <p align="center">
   <a href="docs/assets/storefront.jpg"><img src="docs/assets/storefront.jpg" alt="NEXORA storefront homepage" width="100%"></a>
@@ -133,7 +129,7 @@ Use case: product-mockup. Create one landscape 3:2 editorial still life for a bo
 
 <a name="technology-stack"></a>
 
-## 🛠️ Technology stack
+## 03 · Technology stack
 
 **Data engineering**
 
@@ -191,7 +187,7 @@ Container orchestration, same-origin routing and automated tests.
 
 <a name="quick-start"></a>
 
-## 🚀 Quick start
+## 04 · Quick start
 
 Clone the repository first if it is not already on your machine.
 
@@ -293,7 +289,7 @@ In administration, press **Ctrl+K** or **⌘K** to open global search. Use the a
 
 <a name="architecture"></a>
 
-## 🏗️ Architecture
+## 05 · System architecture
 
 ```mermaid
 flowchart LR
@@ -399,7 +395,7 @@ The demo graph models orders. It stores shopper and product identifiers, order s
 
 <a name="recommendation-engine"></a>
 
-## 🧠 Recommendation engine
+## 06 · Recommendation intelligence
 
 - **Jaccard collaborative filtering** compares the target customer’s purchase set with other customers using intersection divided by union. It sums the similarities of up to 20 neighbors who bought each candidate. The storefront and academic preview default to Jaccard because it led precision, recall, F1, and execution time in the shipped experiment.
 - **Cosine collaborative filtering** compares binary buyer sets for product pairs and sums candidate similarities across the target customer’s previously purchased products. It achieved the widest catalog coverage in the experiment.
@@ -438,7 +434,7 @@ The rounded figures come from the [original evaluation artifact](datasets/proces
 
 <a name="database-performance"></a>
 
-## ⚡ Database performance
+## 07 · Database performance
 
 The table shows one observed run on MongoDB 8.0.40 and Neo4j 5.26.35. The UI measures the currently connected databases on request. MongoDB uses `explain("executionStats")` and reports documents read, index keys examined, and server-reported milliseconds. Neo4j sums DB Hits across its `PROFILE` operators and displays driver-reported server result availability plus consumption time. The counts are different measurement units. Single-run times vary with cache, workload, and timer resolution. A reported 0 ms is possible at millisecond resolution.
 
@@ -455,7 +451,7 @@ The MongoDB plan variants returned matching row counts and used `COLLSCAN` and `
 
 <a name="academic-scope"></a>
 
-## 🎓 Academic scope & reproducibility
+## 08 · Academic scope & reproducibility
 
 | Deliverable | Implementation |
 | :--- | :--- |
@@ -474,7 +470,7 @@ The academic graph uses stable business identifiers and a replayable `MERGE`-bas
 
 <a name="api-reference"></a>
 
-## 🔌 API reference
+## 09 · API reference
 
 All API paths below are relative to `/api`. The admin and academic analytics endpoints accept optional `start` and `end` dates in YYYY-MM-DD format. Sales and order figures cover that UTC range, and catalog and customer totals are current snapshots. Browse routes are public. A session cookie grants account access and the server checks the role and record ownership. Write requests require JSON where applicable and the `X-SmartCommerce-Action: 1` header. The API also verifies the browser origin. Use Swagger UI to inspect schemas and errors. [Swagger UI](http://localhost:5173/docs)
 
@@ -504,7 +500,7 @@ curl 'http://localhost:5173/api/shop/products/P0001/similar'
 
 <a name="repository-structure"></a>
 
-## 📂 Repository structure
+## 10 · Repository structure
 
 ```text
 smartcommerce-graph-recommender/
@@ -525,7 +521,7 @@ smartcommerce-graph-recommender/
 
 <a name="development-and-tests"></a>
 
-## 🧪 Development and tests
+## 11 · Development & quality assurance
 
 For local development, use Python 3.13 and Node.js 26. With both databases running, use two terminals for hot reload. Stop the Compose application services first if they hold ports 8000 and 5173.
 
@@ -567,7 +563,7 @@ For a separate disposable deployment, `cd frontend && npm run test:e2e` targets 
 
 <a name="known-limitations"></a>
 
-## 📋 Known limitations
+## 12 · Known limitations
 
 - The synthetic buying patterns and single temporal split limit how far the measured results can generalize.
 - Recommendation ranking reads the purchase graph into memory for each request and is sized for demonstrations. Shoppers without purchase history receive popular products.
@@ -578,7 +574,7 @@ For a separate disposable deployment, `cd frontend && npm run test:e2e` targets 
 
 <a name="author"></a>
 
-## 👨‍💻 Author
+## 13 · Author
 
 <div align="center">
 
@@ -596,7 +592,8 @@ For a separate disposable deployment, `cd frontend && npm run test:e2e` targets 
 
 <div align="center">
 
-<strong>SmartCommerce</strong><br>
+<img src="frontend/public/nexora.svg" width="40" alt="NEXORA"><br>
+<strong>NEXORA · SmartCommerce</strong><br>
 <sub>From connected data to intelligent shopping.</sub>
 
 </div>
