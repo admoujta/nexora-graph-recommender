@@ -1,8 +1,8 @@
 <div align="center">
 
-<h1>🛍️ SmartCommerce</h1>
+<h1>🛍️ SmartCommerce Graph Recommender</h1>
 
-<h3>Graph-Based E-Commerce Recommendation System</h3>
+<h3>NEXORA · Shop smarter. Discover more.</h3>
 
 <p><strong>Connected data. Explainable recommendations. Intelligent shopping.</strong></p>
 
@@ -42,9 +42,9 @@
 
 ## 📌 Overview
 
-**SmartCommerce** is a personal full-stack engineering project developed in an academic Big Data and NoSQL context. It integrates a complete e-commerce demonstration with a graph-based recommendation engine, an analytical administration workspace and reproducible database experiments.
+**SmartCommerce Graph Recommender** is a Big Data and NoSQL project. The **NEXORA** storefront uses completed purchases to recommend products. **NEXORA Admin** lets you manage the demonstration shop, trace a recommendation through Neo4j and compare it with the results of a reproducible temporal evaluation.
 
-The central idea is to turn customer–product relationships into relevant, explainable recommendations rather than randomly selecting products.
+[Déroulé de soutenance en français · 15 minutes](#soutenance) · [CRUD and data integrity](#crud) · [Isolated browser tests](#browser-tests)
 
 <table>
   <tr>
@@ -63,7 +63,7 @@ The central idea is to turn customer–product relationships into relevant, expl
 | :--- | :--- |
 | 800 enriched products and 89 commercial brand profiles | Commerce, catalog, customer and brand management |
 | Search autocomplete, filters and product details | Order fulfillment, stock alerts and sales analytics |
-| Shopping bag, simulated checkout and order history | Interactive Neo4j graph and recommendation paths |
+| Favorites, shopping bag, simulated checkout and order history | Interactive Neo4j graph and recommendation paths |
 | Personalized discovery, related products and reviews | Algorithm comparison, database profiling and health checks |
 
 Both experiences share a visual identity with French and English localization, persistent light/dark/system appearance, and responsive layouts. Prices are displayed in MAD. The original dataset remains separate from live demo transactions. Product imagery and commercial listings are representative, not verified retail offers.
@@ -75,7 +75,7 @@ Both experiences share a visual identity with French and English localization, p
 ## 🖼️ Application preview
 
 <p align="center">
-  <a href="docs/assets/storefront.jpg"><img src="docs/assets/storefront.jpg" alt="SmartCommerce flagship storefront homepage" width="100%"></a>
+  <a href="docs/assets/storefront.jpg"><img src="docs/assets/storefront.jpg" alt="NEXORA storefront homepage" width="100%"></a>
   <br><sub><strong>01 / Storefront</strong> — Premium product discovery, navigation and personalized shopping.</sub>
 </p>
 
@@ -95,7 +95,17 @@ Both experiences share a visual identity with French and English localization, p
 <details>
 <summary><strong>Artwork, image generation and asset provenance</strong></summary>
 
-The flagship storefront photograph was generated with the built-in ImageGen tool and exported as [desktop](frontend/public/store/flagship-hero.webp) and [mobile](frontend/public/store/flagship-hero-small.webp) WebP assets. Individual product listings use their original representative WebP imagery.
+The NEXORA homepage uses [a responsive WebP](frontend/public/store/nexora.webp) generated with the built-in ImageGen tool. The vector [favicon](frontend/public/nexora.svg) and theme-aware [wordmark](frontend/src/components/nexora.tsx) are local assets. The 800 product-to-photo associations are unchanged.
+
+**NEXORA campaign prompt**
+
+```text
+Ultra-wide 3:1 panoramic luxury tech retail campaign photograph. On the RIGHT half only, sculptural midnight blue over-ear headphones with rich padded ear cushions standing at an angle on a low ice-blue rectangular plinth, a sleek silver smartwatch with dark navy strap and minimal analog hands face on the lower left of the headphones, and a compact teal woven cylindrical wireless speaker on the right. Refined contemporary industrial design, tactile details, premium studio lighting, sunlit soft directional shadows, photoreal. Clean seamless pale powder blue background and floor. Keep all products completely in frame, grouped from 51% to 93% of the width, moderate breathing space above and below. Entire LEFT 47% empty pale blue negative space for future headline. No text, logos, borders, UI or people.
+```
+
+**Previous artwork**
+
+The previous flagship storefront photograph was generated with the built-in ImageGen tool and exported as [desktop](frontend/public/store/flagship-hero.webp) and [mobile](frontend/public/store/flagship-hero-small.webp) WebP assets. Individual product listings use their original representative WebP imagery.
 
 
 
@@ -245,6 +255,31 @@ docker compose exec backend python -m scripts.create_account \
 
 On the presentation machine, use the locally provisioned credentials if an ignored `.env.demo-access` file is available.
 
+<a name="soutenance"></a>
+
+### Soutenance de 15 minutes · Adam et Aymen Lamloum
+
+Préparer deux profils de navigateur distincts afin de conserver les deux sessions. Dans le premier, connecter le client associé à `C0001`. Dans le second, ouvrir [NEXORA Admin](http://localhost:5173/admin) avec le compte administrateur. Vérifier [la santé des services](http://localhost:5173/api/health) et ouvrir les captures locales de secours dans [docs/assets](docs/assets/). Les données et les adresses de livraison sont fictives.
+
+Avant de commencer, vider le panier et relever la stratégie publiée dans le moteur de recommandation. Les captures utilisent Jaccard sur une boutique neuve. Sur une installation existante, la stratégie choisie et les achats précédents peuvent changer la sélection. Pour vérifier la stabilité, comparer deux chargements successifs avant toute commande ou modification de stratégie.
+
+| Temps | Intervenant | Manipulation et résultat attendu | Secours |
+| --- | --- | --- | --- |
+| 0–2 min | Adam | Présenter le besoin, le catalogue et les deux bases. Chercher `P0001`, tester les favoris et ouvrir la fiche. | [Accueil](docs/assets/storefront.jpg) · [Produit](docs/assets/product-fr.jpg) |
+| 2–4 min | Adam | Ouvrir [Pour vous](http://localhost:5173/for-you), expliquer une suggestion, actualiser et comparer les premiers produits à données constantes. | [Sélection personnalisée](docs/assets/picks.jpg) |
+| 4–6 min | Adam | Ajouter une unité de `P0001` et de `P0004` si disponibles. Saisir une adresse fictive, approuver la simulation et retrouver le reçu dans le compte. Relever son identifiant `SO…`. | [Paiement](docs/assets/checkout.jpg) · [Reçu](docs/assets/receipt.jpg) |
+| 6–7 min 30 | Adam | Dans Commerce → Catégories, créer un rayon bilingue avec un nom unique, le rechercher, le renommer puis confirmer sa suppression. Montrer le contrôle de visibilité des produits. | [Catégorie](docs/assets/category.jpg) · [Inventaire](docs/assets/inventory.jpg) |
+| 7 min 30–10 min | Aymen Lamloum | Exécuter la commande ci-dessous, comparer les lignes et les montants en centimes. Ouvrir la même commande dans Commerce → Commandes, montrer le graphe. Annuler avant expédition puis relancer la vérification. La révision augmente et le stock est rétabli. | [Projection](docs/assets/projection.jpg) · [Tableau de bord](docs/assets/overview.jpg) |
+| 10–12 min | Aymen Lamloum | Dans le [moteur](http://localhost:5173/admin/recommendations?customer=C0001), comparer Jaccard, Cosine et Hybrid. Modifier α dans l’aperçu et suivre un chemin de recommandation. | [Classement](docs/assets/recommendations.jpg) · [Graphe](docs/assets/graph.jpg) |
+| 12–14 min | Aymen Lamloum | Montrer les 185 clients évalués et la coupure temporelle. Comparer précision et couverture. Dans les performances, distinguer documents MongoDB examinés et DB Hits Neo4j. | [Évaluation](docs/assets/algorithms.jpg) · [MongoDB](docs/assets/mongo.jpg) · [Neo4j](docs/assets/neo4j.jpg) |
+| 14–15 min | Aymen Lamloum | Conclure sur les limites du jeu synthétique et la séparation des commandes de démonstration. Vérifier les 1 500 commandes académiques. | [Analyse commerciale](docs/assets/analytics.jpg) |
+
+```sh
+docker compose exec backend python -m scripts.verify_order
+```
+
+Sans argument, la commande contrôle le dernier reçu. Ajouter l’identifiant complet après `scripts.verify_order` pour cibler un reçu précis. Le script compare le propriétaire, la révision, le statut, le traitement, le total et les lignes d’achat. Il retourne un code non nul en cas d’écart. Si la projection est en attente, vérifier les services, patienter cinq secondes ou utiliser la relance sur la commande. Les captures proviennent d’une boutique jetable et ses identifiants ne sont pas réutilisables.
+
 ### Demonstrate an order
 
 1. Search for a product, use the arrow keys to pick a suggestion, and add an in-stock item. Open the bag to review quantities or continue to checkout.
@@ -333,6 +368,8 @@ The asset check verifies all 800 existing IDs, category and brand consistency, p
 
 The catalog uses 800 independently assigned, optimized 320 × 320 WebP crop exports from 15 studio contact sheets produced with built-in ImageGen. The photographs are illustrated representations of the relevant product type. They are labeled in the product gallery and footer. Product titles identify commercial models for demonstration, and photo details and specifications are unsuitable for retail purchasing decisions.
 
+Two rows of smartphone photos have uneven original crops. The interface frames the first as close-ups and centers the second on the lower device. All files and assignments are preserved.
+
 The contact-sheet prompt requested nine columns and six rows of isolated products, with an ivory backdrop, natural studio lighting, no legible text, and no logos. The 15 subjects were laptops, smartphones, game controllers, headphones, portable speakers, outdoor jackets, sneakers, sports backpacks, books, lamps, coffee makers, skincare packaging, computer mice, notebooks, and smartwatches.
 
 The brand directory uses 31 locally vendored Simple Icons symbols where available. Other brands are shown using their name in a neutral typographic treatment. SmartCommerce is an independent academic demonstration. Third-party marks identify their respective owners. [Simple Icons disclaimer](https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md) · [Simple Icons license](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
@@ -342,6 +379,23 @@ The brand directory uses 31 locally vendored Simple Icons symbols where availabl
 The MongoDB demo database defaults to `smartcommerce_demo`. It stores shopper and administrator accounts, hashed sessions, storefront reviews, catalog overrides, inventory changes, and orders. Checkout calculates prices from the server-side catalog and atomically saves the receipt with its inventory deductions. A per-account idempotency key lets clients retry an unchanged checkout without duplicating the order.
 
 Approved orders are stored as completed purchases for the simulation. Fulfillment is tracked separately. A persisted revision tracks each order’s Neo4j projection. FastAPI attempts the graph write after saving the order and retries outstanding updates every five seconds while the backend is running. Relationships between `SCShopper`, `SCOrder`, and `SCItem` are scoped to the demo database name. Storefront recommendations combine these completed purchases with the academic interaction graph. Administrative academic analytics, graph counts, experiment files, and benchmark workloads use the original collections and labels.
+
+<a name="crud"></a>
+
+### Store operations and integrity
+
+| Entity | Create and read | Update | Removal policy |
+| --- | --- | --- | --- |
+| Products | Admin catalog and public storefront | Name, descriptions, inventory, price and visibility. The original images keep their category and brand. | Unpublish with confirmation. Republish from the archived filter. Receipts keep the purchased name and unit price. |
+| Categories | Bilingual admin form and storefront filters | English and French names in a demo overlay | Only unreferenced custom categories can be deleted. |
+| Brands | Admin profiles, visible in the shop when carrying published products | Bilingual descriptions | Only unreferenced custom brands can be deleted. |
+| Customers | Registration or admin creation, profile and account list | Name and access | Deactivation revokes sessions and preserves purchases. An administrator can reactivate the account. |
+| Orders | Simulated checkout, receipt, history and admin list | Ship, deliver or retry projection | Cancellation before shipping restores stock. The receipt and graph keep the cancelled status. |
+| Reviews | A completed purchase unlocks one storefront review per account and product. | The author can resubmit a rating and comment. | Admin moderation deletes only demonstration reviews after confirmation. |
+
+The storefront stores favorites locally per browser and account, with a separate guest list. A saved item can be removed even if it has been archived. The cart also uses browser storage. Clear it between presentations on shared devices.
+
+The demo graph models orders. It stores shopper and product identifiers, order status, fulfillment, quantities and price snapshots. Profile details, reviews, category labels and commercial descriptions stay in MongoDB. Editing those fields leaves historical edges intact. Only completed purchases contribute to recommendations. The six academic collections and the academic graph are read-only through the web application.
 
 <a name="recommendation-engine"></a>
 
@@ -363,7 +417,7 @@ The algorithms exclude unavailable and already-purchased products. Shoppers with
 
 ### Recommendation behavior
 
-Personalized ranking is based on purchase relationships and the selected algorithm. Refreshing the page does not by itself require a new random ranking. Recommendations may change when the relevant purchase graph, product availability or strategy changes.
+Personalized ranking is based on purchase relationships and the selected algorithm. The algorithms break score ties by product ID, so reloading with identical inputs preserves the ranking. Recommendations may change when the relevant purchase graph, product availability or strategy changes.
 
 ### 📊 Temporal evaluation
 
@@ -434,7 +488,9 @@ All API paths below are relative to `/api`. The admin and academic analytics end
 | `/shop/recommendations`, `/shop/products/{id}/review` | Shopper personalization and verified-purchase reviews |
 | `/admin/products`, `/admin/products/{id}`, `/admin/customers`, `/admin/customers/{id}` | Admin product creation and editing, publishing, inventory, and account management |
 | `/admin/summary`, `/admin/orders`, `/admin/orders/{id}/actions/{action}`, `/admin/orders/{id}/graph` | Admin demo analytics, fulfillment, synchronization and live graph |
-| `/admin/brands/{slug}`, `/admin/reviews` | Bilingual brand descriptions and storefront reviews |
+| `/admin/categories`, `/admin/categories/{id}` | POST, PUT and guarded DELETE. Read the merged list via `/shop/categories`. |
+| `/admin/brands`, `/admin/brands/{slug}` | List, create, read, edit descriptions and delete unused custom profiles |
+| `/admin/reviews`, `/admin/reviews/{id}` | Search, sort, filter by rating and remove a demo review |
 | `/admin/recommendation-settings` | Admin-published storefront algorithm and hybrid weight |
 | `/analytics/overview`, `/products`, `/customers`, `/orders`, `/reviews`, `/search` | Admin access to the academic dataset |
 | `/recommendations/{customer_id}`, `/graph/stats`, `/graph/neighborhood/{kind}/{id}`, `/graph/recommendation-paths/{customer_id}/{product_id}` | Admin academic graph and recommendation evidence |
@@ -495,16 +551,19 @@ Run the backend tests from the repository root. Integration tests use the initia
 SMARTCOMMERCE_INTEGRATION=1 .venv/bin/python -m pytest -q
 ```
 
-Run the frontend checks from `frontend/`. The browser suite expects a live application at port 5173, or at `PLAYWRIGHT_BASE_URL` when configured. It places demonstration orders and changes storefront records. Use an isolated demo deployment if you want to preserve a presentation workspace. Admin browser tests read `PLAYWRIGHT_ADMIN_EMAIL` and `PLAYWRIGHT_ADMIN_PASSWORD`, or the values in an ignored `.env.demo-access` file.
+<a name="browser-tests"></a>
+
+Run the following from the repository root with initialized databases and the Python environment above. The isolated launcher uses the production frontend build, local ports 15173 and 18080, disposable credentials, a temporary MongoDB database and a matching Neo4j namespace. It removes its own test data at exit.
 
 ```sh
-npm run lint
-npm run build
-npx playwright install chromium
-npm run test:e2e
+(cd frontend && npm ci && npm test && npm run lint && npm run build && npx playwright install chromium)
+.venv/bin/python -m scripts.test_browser --workers=3
+NEXORA_CAPTURES=1 .venv/bin/python -m scripts.test_browser captures.spec
 ```
 
-The flagship verification exercised 25 routes in each of four combinations of language and appearance. It covered phone, tablet, laptop and desktop widths. Automated accessibility checks covered the storefront, product listing, product details, checkout, dashboard, graph and benchmark pages.
+Set `PLAYWRIGHT_CHANNEL=chrome` to use locally installed Chrome. The capture run replaces the walkthrough images with screenshots from a fresh test shop. The browser tests cover keyboard navigation, language and theme persistence, compact layouts, checkout, CRUD protections, ranking, graph evidence and live benchmarks. Automated axe checks sample WCAG A/AA rules and cannot certify full accessibility. The integration suite compares the stored evaluation metrics with a fresh temporal run, excluding hardware-dependent timing.
+
+For a separate disposable deployment, `cd frontend && npm run test:e2e` targets `PLAYWRIGHT_BASE_URL` or port 5173. This mode changes orders, inventory and settings. Admin tests use `PLAYWRIGHT_ADMIN_EMAIL` and `PLAYWRIGHT_ADMIN_PASSWORD` or the ignored local `.env.demo-access` file. Keep credentials and browser traces out of version control.
 
 <a name="known-limitations"></a>
 
@@ -514,6 +573,7 @@ The flagship verification exercised 25 routes in each of four combinations of la
 - Recommendation ranking reads the purchase graph into memory for each request and is sized for demonstrations. Shoppers without purchase history receive popular products.
 - The demonstration ledger uses single-document atomic updates with standalone MongoDB. MongoDB’s document size limit bounds the volume of live orders and overrides. [MongoDB atomicity documentation](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/)
 - Demo graph updates may briefly be pending while the synchronizer retries. The academic graph continues to use the original explicit synchronization workflow.
+- Favorites are device-local. New listings use an image placeholder. The representative catalog photos cannot confirm exact model specifications.
 - The default deployment binds to loopback and simulates payments and fulfillment. HTTPS deployments should enable secure session cookies and use deployment-specific database accounts.
 
 <a name="author"></a>
