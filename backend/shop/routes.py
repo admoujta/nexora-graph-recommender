@@ -4,12 +4,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 
 from backend.api.dependencies import Databases
 from backend.models.dates import DateRange
-from backend.models.schemas import Category, Graph, Page
-from backend.repositories.mongo import MongoRepository, text_filter
+from backend.models.schemas import CategoryId, Graph, Page
+from backend.repositories.mongo import text_filter
 from backend.shop import catalog
 from backend.shop.auth import Admin, Auth, SignedIn, Shopper, Token, verified_write
 from backend.shop.ledger import ShopLedger, receipt
 from backend.shop.models import (
+    Department, DepartmentEdit, NewBrand,
     Account, AccountId, AccountUpdate, BrandEdit, CatalogEdit, Checkout, CollectionSet, Credentials, DemoStats, DisplayBrand, ManagedReview, OrderHistory,
     ProfileUpdate, PublicReview, RecommendationSettings, Registration, ReviewInput, ShopOrder, ShopOrderId,
     ShopFilters, ShopProduct, ShopProductDetails, ShopProductId, ShopRecommendations,
@@ -65,8 +66,33 @@ def shop_products(ledger: Ledger, filters: Annotated[ShopFilters, Query()]) -> P
 
 
 @store.get("/categories")
-def shop_categories(ledger: Ledger) -> list[Category]:
-    return MongoRepository(ledger.documents).references("categories")
+def shop_categories(ledger: Ledger) -> list[Department]:
+    return sorted(ledger.departments().values(), key=lambda item: item.name.casefold())
+
+
+@admin.post("/categories", dependencies=write, status_code=201)
+def add_category(ledger: Ledger, _: Admin, payload: DepartmentEdit) -> Department:
+    return ledger.edit_department(None, payload)
+
+
+@admin.put("/categories/{category_id}", dependencies=write)
+def change_category(ledger: Ledger, _: Admin, category_id: CategoryId, payload: DepartmentEdit) -> Department:
+    return ledger.edit_department(category_id, payload)
+
+
+@admin.delete("/categories/{category_id}", dependencies=write, status_code=204)
+def remove_category(ledger: Ledger, _: Admin, category_id: CategoryId) -> None:
+    ledger.delete_reference(category_id, brand=False)
+
+
+@admin.post("/brands", dependencies=write, status_code=201)
+def add_brand(ledger: Ledger, _: Admin, payload: NewBrand) -> DisplayBrand:
+    return catalog.create_brand(ledger, payload)
+
+
+@admin.delete("/brands/{slug}", dependencies=write, status_code=204)
+def remove_brand(ledger: Ledger, _: Admin, slug: str) -> None:
+    ledger.delete_reference(slug, brand=True)
 
 
 @store.get("/brands")
@@ -195,16 +221,26 @@ def edit_product(ledger: Ledger, _: Admin, product_id: ShopProductId, payload: C
 def demo_customers(
     auth: Auth, _: Admin, q: Annotated[str, Query(max_length=100)] = "",
     page: Annotated[int, Query(ge=1, le=10000)] = 1,
+    state: Literal["active", "archived"] | None = None,
+    sort: Literal["name", "email", "descending"] = "name",
 ) -> Page[Account]:
     filters = {"role": "customer"}
+    if state:
+        filters["active"] = state == "active"
     if q.strip():
         filters.update(text_filter(q.strip(), "account_id", "name", "email"))
     collection = auth.db.accounts
-    records = collection.find(filters).sort([("name", 1), ("account_id", 1)]).skip((page - 1) * 20).limit(20)
+    order = ("email" if sort == "email" else "name", -1 if sort == "descending" else 1)
+    records = collection.find(filters).sort([order, ("account_id", 1)]).skip((page - 1) * 20).limit(20)
     return Page[Account](
         items=[Account.model_validate(row) for row in records], total=collection.count_documents(filters),
         page=page, page_size=20,
     )
+
+
+@admin.post("/customers", dependencies=write, status_code=201)
+def create_shopper(auth: Auth, _: Admin, payload: Registration) -> Account:
+    return auth.create(payload)
 
 
 @admin.patch("/customers/{account_id}", dependencies=write)
@@ -239,16 +275,24 @@ def demo_reviews(
     ledger: Ledger, _: Admin, q: Annotated[str, Query(max_length=100)] = "",
     rating: Annotated[int | None, Query(ge=1, le=5)] = None,
     page: Annotated[int, Query(ge=1, le=10000)] = 1,
+    sort: Literal["recent", "oldest", "rating"] = "recent",
 ) -> Page[ManagedReview]:
     filters = {"rating": rating} if rating is not None else {}
     if q.strip():
         filters.update(text_filter(q.strip(), "author", "comment", "product_id"))
     collection = ledger.db.reviews
-    rows = collection.find(filters).sort([("created_at", -1), ("_id", 1)]).skip((page - 1) * 20).limit(20)
+    order = ("rating", -1) if sort == "rating" else ("created_at", 1 if sort == "oldest" else -1)
+    rows = collection.find(filters).sort([order, ("_id", 1)]).skip((page - 1) * 20).limit(20)
     return Page[ManagedReview](
         items=[ManagedReview(**row, review_id=row["_id"], demo=True) for row in rows],
         total=collection.count_documents(filters), page=page, page_size=20,
     )
+
+
+@admin.delete("/reviews/{review_id}", dependencies=write, status_code=204)
+def delete_review(ledger: Ledger, _: Admin, review_id: str) -> None:
+    if not ledger.db.reviews.delete_one({"_id": review_id}).deleted_count:
+        raise HTTPException(404, "Review not found")
 
 
 @admin.get("/orders/{order_id}")

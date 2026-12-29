@@ -123,3 +123,58 @@ def test_all_benchmark_variants(client):
         assert any(name.startswith("NodeIndexSeek") for name in case["index"]["operators"])
         assert case["scan"]["db_hits"] > case["index"]["db_hits"]
     assert neo[-1]["index"]["returned"] == 127
+
+
+def test_document_constraints_and_projection_match(client):
+    from collections import Counter
+
+    databases = client.app.state.connections
+    mongo = databases.documents
+    entities = {
+        "Customer": ("customers", "customer_id"), "Product": ("products", "product_id"),
+        "Order": ("orders", "order_id"), "Review": ("reviews", "review_id"),
+        "Category": ("categories", "category_id"), "Brand": ("brands", "brand_id"),
+    }
+    with databases.graph_session() as session:
+        constraints = {row["name"] for row in session.run("SHOW CONSTRAINTS")}
+        indexes = {row["name"] for row in session.run("SHOW INDEXES") if row["state"] == "ONLINE"}
+        for label, (collection, key) in entities.items():
+            assert mongo[collection].options()["validator"]["$jsonSchema"]
+            assert mongo[collection].index_information()[f"uq_{key}"]["unique"]
+            assert f"uq_{key}" in constraints & indexes
+            stored = {item[key] for item in mongo[collection].find({}, {key: 1})}
+            projected = {item["id"] for item in session.run(f"MATCH (n:{label}) RETURN n.{key} AS id")}
+            assert stored == projected
+
+        purchases = Counter()
+        lines = {}
+        for order in mongo.orders.find():
+            for line in order["items"]:
+                lines[order["order_id"], line["product_id"]] = line["quantity"]
+                if order["status"] == "completed":
+                    purchases[order["customer_id"], line["product_id"]] += line["quantity"]
+        assert lines == {(r["o"], r["p"]): r["q"] for r in session.run(
+            "MATCH (o:Order)-[r:CONTAINS]->(p:Product) RETURN o.order_id AS o, p.product_id AS p, r.quantity AS q"
+        )}
+        assert purchases == {(r["c"], r["p"]): r["q"] for r in session.run(
+            "MATCH (c:Customer)-[r:PURCHASED]->(p:Product) RETURN c.customer_id AS c, p.product_id AS p, r.quantity AS q"
+        )}
+
+
+def test_temporal_metrics_reproduce_without_overwriting_artifact(client):
+    from scripts import evaluate_recommendations as experiment
+
+    stored = get(client, "/evaluation")
+    train, test, products = experiment.load_evaluation_data()
+    assert all(not history.intersection(test[key]) for key, history in train.items())
+    assert sum(map(len, train.values())) == stored["training_interactions"]
+    assert sum(map(len, test.values())) == stored["test_interactions"]
+    for name, algorithm in [
+        ("user_based", experiment.recommend_user_based),
+        ("item_based", experiment.recommend_item_based),
+        ("hybrid", experiment.recommend_hybrid),
+    ]:
+        actual = experiment.evaluate(algorithm, train, test, products)
+        assert actual.pop("average_execution_ms") > 0
+        for key, value in actual.items():
+            assert value == pytest.approx(stored[name][key])

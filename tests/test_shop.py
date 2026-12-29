@@ -14,7 +14,7 @@ from backend.shop.auth import AuthRepository, hash_password
 from backend.shop.models import Checkout, Registration
 
 WRITE = {"X-SmartCommerce-Action": "1"}
-PASSWORD = "A unique test password!"
+PASSWORD = secrets.token_urlsafe(24)
 ADMIN = {"email": "admin@example.test", "password": PASSWORD}
 SHOPPER = {"email": "shopper@example.test", "password": PASSWORD, "name": "Integration Shopper"}
 LIVE = pytest.mark.skipif(os.getenv("SMARTCOMMERCE_INTEGRATION") != "1", reason="Set SMARTCOMMERCE_INTEGRATION=1")
@@ -123,6 +123,8 @@ def test_authenticated_checkout_graph_update_and_academic_isolation(shop):
     assert shop.post(endpoint, headers=WRITE).json()["status"] == "cancelled"
     assert shop.post(endpoint, headers=WRITE).json()["status"] == "cancelled"
     assert shop.get("/api/shop/products/P0001").json()["stock"] == before["stock"]
+    from scripts.verify_order import verify
+    assert verify(shop.app.state.connections, order["order_id"])
 
     assert shop.post("/api/auth/login", headers=WRITE, json=shopper_credentials).status_code == 200
     assert shop.get("/api/shop/recommendations").json()["strategy"] == "popular"
@@ -219,3 +221,74 @@ def test_catalog_rating_filter_counts_matches_before_pagination(shop):
     assert len({item["product_id"] for item in items}) == 4
     assert all(item["average_rating"] >= 4 and item["reviews_count"] for item in items)
     assert shop.get("/api/shop/products?min_rating=5.1").status_code == 422
+
+
+@pytest.mark.integration
+@LIVE
+def test_catalog_references_and_archiving(shop):
+    categories, brands = "/api/admin/categories", "/api/admin/brands"
+    department = {"name": "Demo supplies", "name_fr": "Fournitures de démo"}
+    assert shop.post(categories, json=department, headers=WRITE).status_code == 401
+    assert shop.post("/api/auth/login", headers=WRITE, json=ADMIN).status_code == 200
+    assert shop.post(categories, json=department).status_code == 403
+    assert shop.post(categories, json={**department, "name": "  "}, headers=WRITE).status_code == 422
+    category = shop.post(categories, json=department, headers=WRITE).json()["category_id"]
+    assert shop.post(categories, json=department, headers=WRITE).status_code == 409
+    assert shop.put(f"{categories}/{category}", json={**department, "name": "Accessories demo"}, headers=WRITE).status_code == 200
+    assert shop.delete(f"{categories}/CAT001", headers=WRITE).status_code in (404, 409)
+    assert shop.delete(f"{brands}/lenovo", headers=WRITE).status_code in (404, 409)
+    brand = {"name": "Demo Labs", "en": "Test devices", "fr": "Appareils de test"}
+    slug = shop.post(brands, json=brand, headers=WRITE).json()["slug"]
+    assert shop.patch(f"{brands}/{slug}", json={"en": "Speakers", "fr": "Enceintes"}, headers=WRITE).status_code == 200
+    payload = {"name": "Demo Labs Speaker", "category_id": category, "brand_slug": slug, "price_minor": 999, "stock": 2}
+    product = shop.post("/api/admin/products", json=payload, headers=WRITE).json()
+    key = product["product_id"]
+    detail = shop.get(f"/api/shop/products/{key}").json()
+    assert detail["category"]["name"] == "Accessories demo"
+    assert detail["brand_name"] == brand["name"] and detail["brand"]["description"]["fr"] == "Enceintes"
+    assert shop.get(f"/api/shop/products?ids={key}").json()["total"] == 1
+    assert shop.put("/api/admin/products/P0001", json=payload, headers=WRITE).status_code == 409
+    assert shop.put(f"/api/admin/products/{key}", json={**payload, "active": False}, headers=WRITE).status_code == 200
+    for path in (f"{categories}/{category}", f"{brands}/{slug}"):
+        assert shop.delete(path, headers=WRITE).status_code == 409
+    moved = {**payload, "category_id": "CAT004", "brand_slug": "sony"}
+    assert shop.put(f"/api/admin/products/{key}", json=moved, headers=WRITE).status_code == 200
+    for path in (f"{categories}/{category}", f"{brands}/{slug}"):
+        assert shop.delete(path, headers=WRITE).status_code == 204
+    assert shop.post("/api/admin/products", json=payload, headers=WRITE).status_code == 422
+    assert len(shop.get("/api/categories").json()) == 15
+    assert shop.get("/api/products/P0001").json()["category_id"] == "CAT001"
+
+
+@pytest.mark.integration
+@LIVE
+def test_shop_review_moderation_and_order_integrity(shop):
+    shop.post("/api/auth/login", json=ADMIN, headers=WRITE)
+    account = shop.post("/api/admin/customers", json=SHOPPER, headers=WRITE).json()
+    assert account["role"] == "customer"
+    assert shop.get("/api/auth/me").json()["role"] == "admin"
+    credentials = {key: SHOPPER[key] for key in ("email", "password")}
+    shop.post("/api/auth/login", json=credentials, headers=WRITE)
+    receipt = shop.post("/api/shop/checkout", json=order_request(), headers=WRITE).json()
+    path = "/api/shop/products/P0001"
+    count = shop.get(path).json()["reviews_count"]
+    for rating in (3, 5):
+        review = shop.put(path + "/review", headers=WRITE, json={"rating": rating, "comment": "Test review"}).json()
+    assert shop.get(path).json()["reviews_count"] == count + 1
+    assert shop.get("/api/shop/recommendations").json() == shop.get("/api/shop/recommendations").json()
+    remove = "/api/admin/reviews/" + review["review_id"]
+    assert shop.delete(remove, headers=WRITE).status_code == 403
+    shop.post("/api/auth/login", json=ADMIN, headers=WRITE)
+    assert shop.delete(remove, headers=WRITE).status_code == 204
+    assert shop.get(path).json()["reviews_count"] == count
+    assert shop.delete("/api/admin/reviews/REV00001", headers=WRITE).status_code == 404
+    assert shop.patch("/api/admin/customers/" + account["account_id"], headers=WRITE,
+                      json={"name": account["name"], "active": False}).status_code == 200
+    order_path = "/api/admin/orders/" + receipt["order_id"]
+    assert shop.get(order_path).json() == receipt
+    for action in ("ship", "deliver"):
+        updated = shop.post(f"{order_path}/actions/{action}", headers=WRITE).json()
+        assert updated["graph_synced"]
+        graph = shop.get(order_path + "/graph").json()
+        order = next(n for n in graph["nodes"] if n["type"] == "Order")
+        assert order["properties"]["fulfillment"] == updated["fulfillment"]

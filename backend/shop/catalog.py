@@ -1,3 +1,4 @@
+import secrets
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
@@ -5,13 +6,13 @@ from fastapi import HTTPException
 from neo4j import Query
 
 from backend.algorithms.graph_data import read_graph_data
-from backend.models.schemas import Category, Page
+from backend.models.schemas import Page
 from backend.repositories.connections import Connections
-from backend.repositories.mongo import MongoRepository
+from backend.repositories.mongo import Document
 from backend.services.recommendations import rank
 from backend.shop.ledger import ShopLedger
 from backend.shop.models import (
-    Account, Algorithm, BrandEdit, CollectionSet, DisplayBrand, PublicReview, RecommendationReason, ReviewInput, ShopFilters, ShopProduct,
+    Account, Algorithm, BrandEdit, CollectionSet, DisplayBrand, NewBrand, PublicReview, RecommendationReason, ReviewInput, ShopFilters, ShopProduct,
     ShopProductDetails, ShopRecommendations,
 )
 from backend.shop.presentation import catalog_data
@@ -20,7 +21,12 @@ from backend.shop.presentation import catalog_data
 def browse(ledger: ShopLedger, params: ShopFilters, *, admin: bool = False) -> Page[ShopProduct]:
     text = (params.q or "").casefold()
     items = []
+    selected = set(params.ids)
     for item in ledger.products().values():
+        if selected and item.product_id not in selected:
+            continue
+        if admin and params.visibility and item.active != (params.visibility == "active"):
+            continue
         if not admin and not item.active:
             continue
         if text not in " ".join((item.name, item.product_id, item.description, item.description_fr, item.brand_name or "", *item.variant.values())).casefold():
@@ -55,8 +61,7 @@ def browse(ledger: ShopLedger, params: ShopFilters, *, admin: bool = False) -> P
 
 def details(ledger: ShopLedger, product_id: str) -> ShopProductDetails:
     product = ledger.product(product_id)
-    repository = MongoRepository(ledger.documents)
-    category = repository.get("categories", "category_id", product.category_id)
+    category = ledger.departments().get(product.category_id)
     brand = brand_profile(ledger, product.brand_slug)
     match = {"product_id": product_id}
     reviews = [
@@ -76,7 +81,7 @@ def details(ledger: ShopLedger, product_id: str) -> ShopProductDetails:
     reviews.sort(key=lambda item: item.created_at.timestamp() if item.created_at else 0, reverse=True)
     return ShopProductDetails(
         **product.model_dump(exclude={"average_rating", "reviews_count"}),
-        category=Category.model_validate(category) if category else None,
+        category=category,
         brand=brand,
         average_rating=round(sum(review.rating for review in reviews) / len(reviews), 2) if reviews else None,
         reviews_count=len(reviews), reviews=reviews[:50],
@@ -108,7 +113,7 @@ def review(ledger: ShopLedger, product_id: str, account: Account, payload: Revie
 def graph_purchases(connections: Connections, include_demo: bool) -> dict[str, set[str]]:
     query = """
     MATCH (a:SCShopper {namespace: $namespace})-[:SC_PLACED]->
-          (o:SCOrder {status: 'completed'})-[:SC_CONTAINS]->(p:SCItem)
+          (o:SCOrder {namespace: $namespace, status: 'completed'})-[:SC_CONTAINS]->(p:SCItem {namespace: $namespace})
     RETURN a.account_id AS customer_id, collect(DISTINCT p.product_id) AS products
     """
     with connections.graph_session() as session:
@@ -149,6 +154,9 @@ def recommended(connections: Connections, *, account: Account | None = None, pro
         seen = purchases.get(account.account_id, set()) | purchases.get(account.academic_customer_id or "", set())
         if seen:
             settings = ledger.recommendation_settings()
+            # A linked academic profile is part of the target history, never its own neighbor.
+            if account.academic_customer_id:
+                purchases.pop(account.academic_customer_id, None)
             ranked = rank(account.account_id, settings.algorithm, settings.alpha, limit, {
                 **purchases, account.account_id: seen,
             }, {key: item.model_dump() for key, item in active.items()})
@@ -196,7 +204,7 @@ def with_ratings(ledger: ShopLedger, items: list[ShopProduct]) -> list[ShopProdu
 
 
 def brand_profile(ledger: ShopLedger, slug: str | None) -> DisplayBrand | None:
-    entry = catalog_data()["brands"].get(slug)
+    entry = catalog_data()["brands"].get(slug) or ledger.snapshot().get("brands", {}).get(slug)
     if not entry:
         return None
     updates = ledger.db.brand_profiles.find_one({"_id": slug}) or {}
@@ -206,23 +214,43 @@ def brand_profile(ledger: ShopLedger, slug: str | None) -> DisplayBrand | None:
 def display_brands(ledger: ShopLedger, *, include_empty: bool = False) -> list[DisplayBrand]:
     counts: Counter[str] = Counter()
     categories: dict[str, set[str]] = defaultdict(set)
-    for item in ledger.products().values():
+    state = ledger.snapshot()
+    for item in ledger.products(state).values():
         if item.active and item.brand_slug:
             counts[item.brand_slug] += 1
             categories[item.brand_slug].add(item.category_id)
     overrides = {row["_id"]: row for row in ledger.db.brand_profiles.find({})}
     return [
         DisplayBrand.model_validate({**brand, **overrides.get(slug, {}), "product_count": counts[slug], "category_ids": sorted(categories[slug])})
-        for slug, brand in catalog_data()["brands"].items()
+        for slug, brand in {**catalog_data()["brands"], **state.get("brands", {})}.items()
         if include_empty or counts[slug]
     ]
 
 
+def create_brand(ledger: ShopLedger, edit: NewBrand) -> DisplayBrand:
+    slug = f"demo-{secrets.token_hex(6)}"
+
+    def prepare(state: Document):
+        brands = {**catalog_data()["brands"], **state.get("brands", {})}
+        if any(brand["name"].casefold() == edit.name.casefold() for brand in brands.values()):
+            raise HTTPException(409, "This name is already in use")
+        row = DisplayBrand(slug=slug, name=edit.name, custom=True, description=edit.model_dump(exclude={"name"}))
+        return {"$set": {f"brands.{slug}": row.model_dump()}}, row
+
+    return ledger.mutate(prepare)
+
+
 def edit_brand(ledger: ShopLedger, slug: str, edit: BrandEdit) -> DisplayBrand:
     entry = catalog_data()["brands"].get(slug)
-    if entry is None:
-        raise HTTPException(404, "Brand not found")
     description = edit.model_dump()
+    if entry is None:
+        def prepare(state: Document):
+            current = state.get("brands", {}).get(slug)
+            if not current:
+                raise HTTPException(404, "Brand not found")
+            updated = DisplayBrand.model_validate({**current, "description": description})
+            return {"$set": {f"brands.{slug}.description": description}}, updated
+        return ledger.mutate(prepare)
     ledger.db.brand_profiles.update_one({"_id": slug}, {"$set": {"description": description}}, upsert=True)
     return DisplayBrand.model_validate({**entry, "description": description})
 

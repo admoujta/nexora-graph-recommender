@@ -98,7 +98,7 @@ class OrderHistory(BaseModel):
 class CatalogEdit(Input):
     name: Name
     category_id: Annotated[str, StringConstraints(pattern=r"^CAT[0-9]{3,10}$")]
-    brand_id: Annotated[str, StringConstraints(pattern=r"^BR[0-9]{3,10}$")]
+    brand_id: Annotated[str, StringConstraints(pattern=r"^BR[0-9]{3,10}$")] | None = None
     price_minor: int = Field(ge=0, le=100_000_000)
     stock: int = Field(ge=0, le=1_000_000)
     description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
@@ -108,6 +108,8 @@ class CatalogEdit(Input):
 
 
 class ShopFilters(ProductFilters):
+    ids: list[ShopProductId] = Field(default_factory=list, max_length=100)
+    visibility: Literal["active", "archived"] | None = None
     min_rating: float | None = Field(default=None, ge=1, le=5)
     brand: Annotated[str, StringConstraints(max_length=80, pattern=r"^[a-z0-9-]+$")] | None = None
 
@@ -117,7 +119,22 @@ class BrandEdit(Input):
     fr: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=1000)]
 
 
+class NewBrand(BrandEdit):
+    name: Name
+
+
+class DepartmentEdit(Input):
+    name: Name
+    name_fr: Name
+
+
+class Department(Category):
+    name_fr: str | None = None
+    custom: bool = False
+
+
 class DisplayBrand(BaseModel):
+    custom: bool = False
     slug: str
     name: str
     description: dict[str, str]
@@ -156,7 +173,7 @@ class ManagedReview(PublicReview):
 
 
 class ShopProductDetails(ShopProduct):
-    category: Category | None
+    category: Department | None
     brand: DisplayBrand | None
     reviews: list[PublicReview]
 

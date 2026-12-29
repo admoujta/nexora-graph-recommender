@@ -17,7 +17,7 @@ from backend.repositories.connections import Connections
 from backend.repositories.mongo import Document, normalize
 from backend.shop.presentation import apply_presentation, catalog_data
 from backend.shop.models import (
-    Account, CatalogEdit, Checkout, DemoStats, Fulfillment, RecommendationSettings, ShopOrder, ShopProduct,
+    Account, CatalogEdit, Checkout, Department, DepartmentEdit, DemoStats, Fulfillment, RecommendationSettings, ShopOrder, ShopProduct,
 )
 
 STATE = "storefront"
@@ -64,6 +64,46 @@ class ShopLedger:
                 return result
         raise HTTPException(409, "Inventory changed while saving. Please retry.")
 
+    def departments(self, state: Document | None = None) -> dict[str, Department]:
+        state = self.snapshot() if state is None else state
+        rows = {row["category_id"]: row for row in self.documents.categories.find({}, {"_id": 0})}
+        for key, fields in state.get("departments", {}).items():
+            rows.setdefault(key, {"category_id": key, "custom": True}).update(fields)
+        return {key: Department(**row) for key, row in rows.items()}
+
+    def edit_department(self, key: str | None, edit: DepartmentEdit) -> Department:
+        def prepare(state: Document):
+            departments = self.departments(state)
+            if key and key not in departments:
+                raise HTTPException(404, "Category not found")
+            if any(k != key and (row.name.casefold() == edit.name.casefold() or
+                                 (row.name_fr or "").casefold() == edit.name_fr.casefold())
+                   for k, row in departments.items()):
+                raise HTTPException(409, "This name is already in use")
+            identifier = key or f"CAT{secrets.randbelow(9_000_000_000) + 1_000_000_000}"
+            if not key and identifier in departments:
+                raise HTTPException(409, "Please retry")
+            fields = edit.model_dump()
+            result = (departments[key].model_copy(update=fields) if key else
+                      Department(category_id=identifier, custom=True, **fields))
+            return {"$set": {f"departments.{identifier}": fields}}, result
+
+        return self.mutate(prepare)
+
+    def delete_reference(self, key: str, *, brand: bool) -> None:
+        # Validate references in the same versioned write as catalog edits, including archived SKUs.
+        def prepare(state: Document):
+            field, attribute = ("brands", "brand_slug") if brand else ("departments", "category_id")
+            if key not in state.get(field, {}):
+                raise HTTPException(404, "No removable record found")
+            if not brand and not self.departments(state)[key].custom:
+                raise HTTPException(409, "Protected category")
+            if any(getattr(item, attribute) == key for item in self.products(state).values()):
+                raise HTTPException(409, "This record is still linked to products")
+            return {"$unset": {f"{field}.{key}": ""}}, None
+
+        self.mutate(prepare)
+
     def products(self, state: Document | None = None) -> dict[str, ShopProduct]:
         state = self.snapshot() if state is None else state
         academic = self.documents.products.find({}, {"_id": 0})
@@ -72,14 +112,15 @@ class ShopLedger:
             products.setdefault(product_id, {"product_id": product_id, "attributes": {}}).update(override)
         sold = state.get("sold", {})
         return {
-            key: self.to_product(row, sold.get(key, 0))
+            key: self.to_product(row, sold.get(key, 0), state)
             for key, row in products.items()
         }
 
     @staticmethod
-    def to_product(row: Document, sold: int) -> ShopProduct:
+    def to_product(row: Document, sold: int, state: Document) -> ShopProduct:
         price = row["price_minor"] if "price_minor" in row else minor(row["price"])
-        brand = catalog_data()["brands"].get(row.get("brand_slug")) or {}
+        slug = row.get("brand_slug")
+        brand = catalog_data()["brands"].get(slug) or state.get("brands", {}).get(slug, {})
         return ShopProduct.model_validate({
             **row, "brand_name": brand.get("name"),
             "price": price / 100, "price_minor": price, "stock": max(row["stock"] - sold, 0),
@@ -92,30 +133,38 @@ class ShopLedger:
         if not source and not override:
             raise HTTPException(404, "Product not found")
         row = {**apply_presentation({"product_id": product_id, "attributes": {}, **normalize(source or {})}), **(override or {})}
-        product = self.to_product(row, state.get("sold", {}).get(product_id, 0))
+        product = self.to_product(row, state.get("sold", {}).get(product_id, 0), state)
         if not product.active and not include_inactive:
             raise HTTPException(404, "Product not found")
         return product
 
     def edit_product(self, product_id: str | None, edit: CatalogEdit) -> ShopProduct:
-        if not self.documents.categories.find_one({"category_id": edit.category_id}, {"_id": 1}):
-            raise HTTPException(422, "Choose an existing category")
-        if not self.documents.brands.find_one({"brand_id": edit.brand_id}, {"_id": 1}):
+        if edit.brand_id and not self.documents.brands.find_one({"brand_id": edit.brand_id}, {"_id": 1}):
             raise HTTPException(422, "Choose an existing brand")
-        if edit.brand_slug is not None and edit.brand_slug not in catalog_data()["brands"]:
+        if not edit.brand_slug and not edit.brand_id:
             raise HTTPException(422, "Choose an existing storefront brand")
         key = product_id or f"SP{secrets.token_hex(6)}"
 
         def prepare(state: Document) -> tuple[Document, ShopProduct]:
+            if edit.category_id not in self.departments(state):
+                raise HTTPException(422, "Choose an existing category")
+            if edit.brand_slug and edit.brand_slug not in catalog_data()["brands"] and edit.brand_slug not in state.get("brands", {}):
+                raise HTTPException(422, "Choose an existing storefront brand")
             current = self.product(key, state, include_inactive=True) if product_id else None
+            if current and current.image and (
+                current.category_id != edit.category_id or
+                (edit.brand_slug and edit.brand_slug != current.brand_slug)
+            ):
+                raise HTTPException(409, "Keep the original brand and category for catalog images")
             sold = state.get("sold", {}).get(key, 0)
             override = {
                 **edit.model_dump(exclude_none=True), "stock": edit.stock + sold,
+                "brand_id": current.brand_id if current and current.image else edit.brand_id or f"store:{edit.brand_slug}",
                 "published_at": current.published_at if current else datetime.now(timezone.utc),
             }
-            product = self.to_product({
-                "product_id": key, "attributes": {}, **(current.model_dump() if current else {}), **override,
-            }, sold)
+            # Return the same merged view as GET, including when a previous override is removed.
+            state.setdefault("catalog", {})[key] = override
+            product = self.product(key, state, include_inactive=True)
             return {"$set": {f"catalog.{key}": override}}, product
 
         return self.mutate(prepare)

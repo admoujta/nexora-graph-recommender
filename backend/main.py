@@ -53,7 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.add_middleware(
         CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
-        allow_methods=["GET", "OPTIONS", "POST", "PUT", "PATCH"],
+        allow_methods=["GET", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Accept", "Content-Type", "X-SmartCommerce-Action"],
     )
 
